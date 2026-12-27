@@ -1,7 +1,7 @@
 {
   "name": "external-memory",
-  "version": "0.1.1",
-  "description": "A SQLite-backed knowledge graph that preserves current conclusions, their reasoning, and their sources.",
+  "version": "0.2.0",
+  "description": "A SQLite library and CLI for tracking current understanding in a knowledge graph and recalling conversations with full-text search.",
   "main": "./dist/index.js",
   "types": "./dist/index.d.ts",
   "bin": {
@@ -43,6 +43,8 @@
   },
   "keywords": [
     "knowledge-graph",
+    "interaction-recall",
+    "full-text-search",
     "memory",
     "sqlite",
     "cli"

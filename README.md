@@ -1,10 +1,17 @@
 # External Memory
 
-A lightweight, SQLite-backed knowledge graph for maintaining evolving
-understanding, preserving the reasoning behind current conclusions, and
-connecting knowledge to its original sources.
+External Memory (XM) is a lightweight SQLite library and CLI for keeping
+track of what you currently understand and revisiting how you got there.
 
-## Get started with an agent
+- **Knowledge Graph (KG)** preserves current conclusions, the reasoning
+  behind them, and the sources that informed each revision.
+- **Interaction Recall (IR)** searches recorded conversations and reconstructs
+  the exchanges around matching messages.
+
+Use either module independently or connect them by citing a conversation
+as a source for a conclusion. Both store data locally.
+
+## Set up the knowledge graph with an agent
 
 Open this repository or the installed package in an agent that can read
 files and run local commands. Give it this prompt.
@@ -15,6 +22,8 @@ files and run local commands. Give it this prompt.
 > tell me where my data lives.
 
 You'll need Node.js and npm. No plugin, MCP server, or hosted account is required.
+To record conversations, your application or agent must also
+[supply messages to Interaction Recall](docs/interaction-recall.md#ingestion).
 
 ## Try the library
 
@@ -40,6 +49,15 @@ db.addRevision({
 });
 
 console.log(db.getTopic(topic.id)?.conclusion);
+```
+
+If you've already recorded conversations, use the
+[`xm` CLI](docs/interaction-recall.md#command-line) to find the original
+discussion. Pass a returned `spanId` to `--span` to read the exchange.
+
+```sh
+xm --db ./interactions.db recall "conversation summaries"
+xm --db ./interactions.db recall --span 42
 ```
 
 ## Documentation

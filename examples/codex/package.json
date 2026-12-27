@@ -1,0 +1,24 @@
+{
+  "name": "codex-ltm",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "format": "prettier --write \"src/**/*.ts\" \"*.json\"",
+    "format:check": "prettier --check \"src/**/*.ts\" \"*.json\"",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "hook": "tsx src/index.ts",
+    "recall": "tsx src/recall.ts",
+    "sessions": "tsx src/sessions.ts",
+    "knowledge": "tsx src/knowledge.ts"
+  },
+  "dependencies": {
+    "external-memory": "file:../..",
+    "tsx": "^4.23.16"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.12",
+    "prettier": "^3.10.2",
+    "typescript": "^6.0.3"
+  }
+}

@@ -1,5 +1,7 @@
 # External Memory
 
+[![npm version](https://img.shields.io/npm/v/external-memory.svg)](https://www.npmjs.com/package/external-memory)
+
 External Memory (XM) is a lightweight SQLite library and CLI for keeping
 track of what you currently understand and revisiting how you got there.
 
@@ -60,10 +62,13 @@ xm --db ./interactions.db recall "conversation summaries"
 xm --db ./interactions.db recall --span 42
 ```
 
+## Examples
+
+- [Codex](https://github.com/danwatt24/external-memory/tree/main/examples/codex) — My personal setup uses hooks and skills to capture conversations automatically, recall relevant knowledge, and revisit the discussions behind decisions.
+
 ## Documentation
 
 - [Agent setup](docs/agent-setup.md) — Connect the bundled skill to a new or existing graph.
-- [Codex example](https://github.com/danwatt24/external-memory/tree/main/examples/codex) — Wire the knowledge graph and interaction recall into Codex with hooks and skills.
 - [Concepts](docs/concepts.md) — How entities, topics, revisions, and sources fit together.
 - [Usage](docs/usage.md) — Use the library or CLI, migrate a database, and take backups.
 - [Interaction recall](docs/interaction-recall.md) — Ingest messages, search transcripts, and reconstruct exchanges.

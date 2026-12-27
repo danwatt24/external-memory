@@ -2,6 +2,7 @@
 
 The knowledge graph lives in `src/knowledge-graph/`, with tests in
 `tests/knowledge-graph/` and migrations in `migrations/knowledge-graph/`.
+Interaction recall uses the same layout under `interaction-recall/`.
 `src/index.ts` and `src/cli.ts` expose the public imports `external-memory`
 and `external-memory/cli`. The latter also serves as the `xm` executable.
 
@@ -56,3 +57,12 @@ applied migrations in `knowledge_graph_migrations`. The first three migrations
 can rebuild lost history for matching graph tables. Evaluate that scenario
 for each new migration, especially operations that cannot safely run twice.
 Use temporary databases for these checks.
+
+## Author an interaction recall migration
+
+Edit `src/interaction-recall/schema.ts` and run
+`npm run db:generate -- --config drizzle.ir.config.ts --name <name>`.
+IR tracks its own history in `interaction_recall_migrations`. Test with a
+fresh database and a disposable copy of the previous schema. Preserve
+interaction IDs and cursor positions. When rebuilding `interactions`,
+restore the full-text insert trigger, which Drizzle does not track.

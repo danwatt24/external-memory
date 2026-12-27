@@ -47,4 +47,5 @@ console.log(db.getTopic(topic.id)?.conclusion);
 - [Agent setup](docs/agent-setup.md) — Connect the bundled skill to a new or existing graph.
 - [Concepts](docs/concepts.md) — How entities, topics, revisions, and sources fit together.
 - [Usage](docs/usage.md) — Use the library or CLI, migrate a database, and take backups.
+- [Interaction recall](docs/interaction-recall.md) — Ingest ordered messages and track recall eligibility.
 - [Development](docs/development.md) — Build, test, package, and author migrations.

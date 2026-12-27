@@ -39,7 +39,7 @@ the time, even when later evidence changes it.
 
 **Current** means the understanding the topic points to. It may be years
 old. The graph doesn't monitor sources or decide when to reconsider a
-conclusion. A person or agent does that work and records a new revision.
+conclusion. You or your agent can revisit it and record a new revision.
 
 ## Where sources belong
 

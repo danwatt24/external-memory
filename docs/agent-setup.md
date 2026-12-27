@@ -65,7 +65,24 @@ The skill uses `knowledge` as shorthand for that prefix. If the host has no
 skill support, give the user the command and skill path for manual use.
 Explain any host restrictions or reload needed for discovery.
 
-## 4. Verify and report
+## 4. Offer persistent instructions
+
+If the host supports persistent instructions such as `AGENTS.md`, offer to
+add the following guidance for the requested scope. Skip anything already
+covered and get the user's approval before editing.
+
+> Use the knowledge skill to check the graph before relying on assumptions
+> about prior context. Skip lookups for self-contained tasks.
+>
+> Use the skill to preserve lasting preferences, decisions and their rationale,
+> corrections, and changes in understanding, even when no code changes.
+> Follow the skill's confirmation rules. Skip routine updates, one-off choices,
+> and duplicates.
+>
+> If a lookup misses something or the user repeats context, consider whether
+> saving it would prevent the same gap next time.
+
+## 5. Verify and report
 
 From outside the installation directory, run the configured command with `entities`.
 For a new standalone graph, this creates the file and applies migrations.

@@ -46,6 +46,11 @@
     "interaction-recall",
     "full-text-search",
     "memory",
+    "long-term-memory",
+    "agent-memory",
+    "llm-memory",
+    "llm",
+    "ai-agents",
     "sqlite",
     "cli"
   ],

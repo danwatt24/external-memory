@@ -1,6 +1,6 @@
 ---
 name: knowledge
-description: Consult the knowledge graph before assuming prior context about projects, people, preferences, or decisions. Maintain concise topic conclusions and linked reasoning when ordinary work uncovers durable knowledge, corrections, or gaps worth filling.
+description: Consult the knowledge graph before relying on assumptions about prior context. Maintain concise topic conclusions and linked reasoning when ordinary work uncovers durable knowledge, corrections, or gaps worth filling.
 ---
 
 # Knowledge
@@ -45,9 +45,9 @@ retrying or restoring. Never bypass a denial or weaken permissions on your own.
 
 ## Read
 
-Before relying on an assumption about a project, person, preference, decision,
-or earlier discussion, check the relevant topic conclusions. If supplied context
-already answers the question, use it. Self-contained work needs no lookup.
+Before relying on assumptions about prior context, check the relevant topic
+conclusions. If supplied context already answers the question, use it.
+Self-contained work needs no lookup.
 
 Discover entities and topics through the lists below. Read only relevant
 conclusions and expand history as needed. Example IDs are illustrative.

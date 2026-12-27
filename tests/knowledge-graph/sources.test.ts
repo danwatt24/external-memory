@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { KnowledgeGraph } from "../src/index.js";
+import { KnowledgeGraph } from "../../src/index.js";
 
 function createGraph() {
   const db = new KnowledgeGraph(":memory:");

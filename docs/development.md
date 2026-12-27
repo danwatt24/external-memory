@@ -1,5 +1,10 @@
 # Development
 
+The knowledge graph lives in `src/knowledge-graph/`, with tests in
+`tests/knowledge-graph/` and migrations in `migrations/knowledge-graph/`.
+`src/index.ts` and `src/cli.ts` expose the public imports `external-memory`
+and `external-memory/cli`. The latter also serves as the `xm` executable.
+
 ## Build and test
 
 Use Node.js 22.18+ on the 22.x line or 24.2+ for the standalone CLI.
@@ -33,13 +38,13 @@ npm install /path/to/external-memory-0.1.0.tgz
 ./node_modules/.bin/xm --db :memory: entities
 ```
 
-## Author a migration
+## Author a knowledge graph migration
 
-1. Update `src/schema.ts` and generate a named migration. For example,
+1. Update `src/knowledge-graph/schema.ts` and generate a named migration. For example,
    `npm run db:generate -- --name add_topic_index`.
 2. Review the generated SQL for existing databases. Add any data transfers
    before dropping old columns or tables. Keep the SQL, schema snapshot,
-   and updated `migrations/meta/_journal.json` together in version control.
+   and updated `migrations/knowledge-graph/meta/_journal.json` together in version control.
 3. Test on a fresh database and a disposable copy of the previous schema.
    Check that IDs, relationships, conclusions, and source locators survive.
    Verify that `migrate()` returns `true` on upgrade and `false` on a rerun.

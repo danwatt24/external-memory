@@ -3,7 +3,7 @@ import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, expect, it } from "vitest";
-import { KnowledgeGraph } from "../src/index.js";
+import { KnowledgeGraph } from "../../src/index.js";
 
 const directories: string[] = [];
 
@@ -15,7 +15,12 @@ function databasePath() {
 
 function legacyDatabase(path: string) {
   const sqlite = new Database(path);
-  sqlite.exec(readFileSync(new URL("../migrations/0000_initial.sql", import.meta.url), "utf8"));
+  sqlite.exec(
+    readFileSync(
+      new URL("../../migrations/knowledge-graph/0000_initial.sql", import.meta.url),
+      "utf8",
+    ),
+  );
   return sqlite;
 }
 

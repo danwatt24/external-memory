@@ -1,6 +1,6 @@
 import { expect, it } from "vitest";
-import { runCommand } from "../src/cli.js";
-import { KnowledgeGraph } from "../src/index.js";
+import { runCommand } from "../../src/cli.js";
+import { KnowledgeGraph } from "../../src/index.js";
 
 it("reports writes separately from reads on the caller's graph", () => {
   const graph = new KnowledgeGraph(":memory:");

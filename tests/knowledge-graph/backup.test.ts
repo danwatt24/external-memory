@@ -2,7 +2,7 @@ import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { expect, it } from "vitest";
-import { KnowledgeGraph } from "../src/index.js";
+import { KnowledgeGraph } from "../../src/index.js";
 
 it("backs up the graph independently of later revisions", async ({ onTestFinished }) => {
   const directory = mkdtempSync(join(tmpdir(), "external-memory-backup-"));

@@ -23,7 +23,7 @@ export class KnowledgeGraph {
       this._db.get<{ count: number }>(sql`SELECT total_changes() AS count`).count;
     const before = changes();
     const config = {
-      migrationsFolder: fileURLToPath(new URL("../migrations", import.meta.url)),
+      migrationsFolder: fileURLToPath(new URL("../../migrations/knowledge-graph", import.meta.url)),
       migrationsTable: "knowledge_graph_migrations",
     };
     const migrations = readMigrationFiles(config);

@@ -1,10 +1,11 @@
 import Database from "better-sqlite3";
-import { and, desc, eq, sql } from "drizzle-orm";
+import { and, asc, between, desc, eq, ne, or, sql } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/better-sqlite3";
 import { migrate } from "drizzle-orm/better-sqlite3/migrator";
 import { hash } from "node:crypto";
 import { fileURLToPath } from "node:url";
 import { cursors, interactions, schema, type Interaction } from "./schema.js";
+import { responseSpan, type ResponseSpan, type SearchResult } from "./spans.js";
 
 export type InteractionSource = {
   readonly kind: string;
@@ -27,6 +28,15 @@ function checkPosition(value: number, name: string) {
   if (!Number.isSafeInteger(value) || value < 0) {
     throw new RangeError(`${name} must be a non-negative safe integer`);
   }
+}
+
+function checkLimit(limit: number) {
+  if (!Number.isSafeInteger(limit) || limit < 1)
+    throw new RangeError("Limit must be a positive integer");
+}
+
+function inSession(source: InteractionSource) {
+  return and(eq(interactions.source, source.kind), eq(interactions.sessionId, source.sessionId));
 }
 
 export class InteractionRecall {
@@ -135,10 +145,7 @@ export class InteractionRecall {
     exclude?: readonly Pick<Interaction, "role" | "content">[];
   }) {
     checkPosition(beforeOrdinal, "beforeOrdinal");
-    const session = and(
-      eq(interactions.source, source.kind),
-      eq(interactions.sessionId, source.sessionId),
-    );
+    const session = inSession(source);
     this.transaction(() => {
       this._db
         .update(interactions)
@@ -169,5 +176,153 @@ export class InteractionRecall {
           .run();
       }
     });
+  }
+
+  getSessions(workspace?: string) {
+    const lastActivity = sql<string>`coalesce(max(${interactions.createdAt}), ${cursors.updatedAt})`;
+    return this._db
+      .select({
+        source: cursors.source,
+        sessionId: cursors.sessionId,
+        cwd: cursors.cwd,
+        lastActivity,
+      })
+      .from(cursors)
+      .leftJoin(
+        interactions,
+        and(eq(interactions.source, cursors.source), eq(interactions.sessionId, cursors.sessionId)),
+      )
+      .where(workspace ? sql`instr(${cursors.cwd}, ${workspace}) > 0` : undefined)
+      .groupBy(cursors.source, cursors.sessionId, cursors.cwd, cursors.updatedAt)
+      .orderBy(desc(lastActivity), asc(cursors.sessionId), asc(cursors.source))
+      .all();
+  }
+
+  getResponseSpanById(id: number): ResponseSpan {
+    const anchor = this._db
+      .select({
+        kind: interactions.source,
+        sessionId: interactions.sessionId,
+        ordinal: interactions.ordinal,
+      })
+      .from(interactions)
+      .where(eq(interactions.id, id))
+      .get();
+    if (!anchor) throw new Error(`Unknown span ID: ${id}`);
+
+    // A final answer closes its own span. An unfinished tail ends at the last imported message.
+    const session = inSession(anchor);
+    const boundary = and(session, eq(interactions.contentType, "final_answer"));
+    const messages = this._db
+      .select()
+      .from(interactions)
+      .where(
+        and(
+          session,
+          sql`ordinal > coalesce((
+            select max(ordinal) from interactions where ${boundary} and ordinal < ${anchor.ordinal}
+          ), -1)`,
+          sql`ordinal <= coalesce((
+            select min(ordinal) from interactions where ${boundary} and ordinal >= ${anchor.ordinal}
+          ), ${Number.MAX_SAFE_INTEGER})`,
+        ),
+      )
+      .orderBy(asc(interactions.ordinal))
+      .all();
+    return responseSpan(messages);
+  }
+
+  getSessionSpans(
+    source: InteractionSource,
+    { limit = 5, from, to }: { limit?: number; from?: string; to?: string } = {},
+  ): ResponseSpan[] {
+    checkLimit(limit);
+    const start = from === undefined ? undefined : new Date(from).toISOString();
+    const end = to === undefined ? undefined : new Date(to).toISOString();
+    if (start && end && start >= end) throw new RangeError("from must be earlier than to");
+
+    // Count only preceding final answers so each closing message stays with its prompts.
+    const session = inSession(source);
+    const ranges = this._db.all<{ first: number; last: number }>(sql`
+      with numbered as (
+        select ordinal, created_at,
+          count(*) filter (where content_type = 'final_answer') over (
+            order by ordinal rows between unbounded preceding and 1 preceding
+          ) as span_number
+        from interactions where ${session}
+      )
+      select min(ordinal) as first, max(ordinal) as last
+      from numbered group by span_number
+      having ${start ? sql`max(julianday(created_at)) >= julianday(${start})` : sql`1`}
+         and ${end ? sql`min(julianday(created_at)) < julianday(${end})` : sql`1`}
+      order by last desc limit ${limit}
+    `);
+    return ranges.reverse().map(({ first, last }) =>
+      responseSpan(
+        this._db
+          .select()
+          .from(interactions)
+          .where(and(session, between(interactions.ordinal, first, last)))
+          .orderBy(asc(interactions.ordinal))
+          .all(),
+      ),
+    );
+  }
+
+  search(
+    query: string,
+    {
+      activeSource,
+      limit = 5,
+      sort = "relevance",
+    }: { activeSource?: InteractionSource; limit?: number; sort?: "relevance" | "recent" } = {},
+  ) {
+    checkLimit(limit);
+    if (!query.trim()) throw new Error("Missing search query");
+    if (sort !== "relevance" && sort !== "recent") throw new Error("Unknown search order");
+    const matches = this._db
+      .select({
+        id: interactions.id,
+        role: interactions.role,
+        excerpt: sql<string>`snippet(interactions_fts, 0, '[', ']', ' ... ', 32)`,
+      })
+      .from(interactions)
+      .innerJoin(sql`interactions_fts`, eq(interactions.id, sql`interactions_fts.rowid`))
+      .where(
+        and(
+          sql`interactions_fts match ${query}`,
+          activeSource &&
+            or(
+              ne(interactions.source, activeSource.kind),
+              ne(interactions.sessionId, activeSource.sessionId),
+              eq(interactions.recallable, true),
+            ),
+        ),
+      )
+      .orderBy(
+        ...(sort === "recent"
+          ? [desc(interactions.createdAt), desc(interactions.id)]
+          : [sql`interactions_fts.rank`]),
+      )
+      .limit(limit)
+      .all();
+
+    const results: SearchResult[] = [];
+    const byMessage = new Map<number, SearchResult>();
+    for (const match of matches) {
+      let result = byMessage.get(match.id);
+      if (!result) {
+        const span = this.getResponseSpanById(match.id);
+        result = { span, matchedIds: [], excerpts: [] };
+        results.push(result);
+        for (const message of span.messages) byMessage.set(message.id, result);
+      }
+      result.matchedIds.push(match.id);
+      result.excerpts.push({
+        role: match.role === "agent" ? "assistant" : match.role,
+        content: match.excerpt,
+      });
+    }
+    return results;
   }
 }

@@ -1,6 +1,6 @@
 # External Memory
 
-[![npm version](https://img.shields.io/npm/v/external-memory.svg)](https://www.npmjs.com/package/external-memory)
+[![npm version](https://badge.fury.io/js/external-memory.svg)](https://www.npmjs.com/package/external-memory)
 
 External Memory (XM) is a lightweight SQLite library and CLI for keeping
 track of what you currently understand and revisiting how you got there.

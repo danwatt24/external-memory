@@ -1,7 +1,10 @@
 # Set up External Memory for an agent
 
-Use this guide when the user requests setup. The goal is for the agent to
-reach the same graph from a future session in a different working directory.
+Set up only the modules the user requests. For the Knowledge Graph (KG),
+follow steps 1–4. For Interaction Recall (IR), use the host's adapter or
+follow the [ingestion guide](interaction-recall.md#ingestion). The CLI can
+search conversations, but recording them requires a host integration.
+Verify the requested setup in step 5.
 
 ## 1. Check what already exists
 
@@ -84,12 +87,44 @@ covered and get the user's approval before editing.
 
 ## 5. Verify and report
 
-From outside the installation directory, run the configured command with `entities`.
-For a new standalone graph, this creates the file and applies migrations.
-Verify the file exists at the intended path and a second invocation returns
-the expected JSON array. Leave the graph free of test records.
+Run the checks that apply to this setup. Use temporary databases for
+synthetic records and keep test data out of the user's databases.
 
-Check the host's skill list for `knowledge` if available. Report the command,
-database and skill locations, what was verified, and any remaining steps.
-Mention that the standalone CLI does not create backups. A working CLI alone
-does not verify agent discovery.
+### Knowledge Graph
+
+- [ ] From outside the installation directory, run the configured command
+      with `entities`. This creates a new graph if needed and applies
+      migrations. Check the file path and run it again to verify the result.
+- [ ] Confirm the host discovers the `knowledge` skill if it supports skills.
+- [ ] In a temporary graph, create an entity and topic. Add two revisions.
+      Verify the topic shows the second conclusion and the first revision
+      remains accessible.
+- [ ] If automatic backups are configured, verify a qualifying write creates
+      a snapshot. The standalone CLI does not create backups automatically.
+
+### Interaction Recall
+
+- [ ] Trigger capture through the host and confirm the adapter records the
+      exchange in source order. If using hooks, check that they are enabled
+      and approved where required.
+- [ ] Check that the cursor advances by the bytes consumed. Repeat capture
+      without new input and verify the cursor stays put and no messages repeat.
+- [ ] Search for a distinctive phrase in a new message. With its session
+      active, it should match only after the host marks it
+      [eligible](interaction-recall.md#eligibility). With a different session
+      active, IR can match it even before that change.
+- [ ] Open the matching span and compare it with the original exchange.
+      [Full spans](interaction-recall.md#retrieval) can include ineligible
+      messages around a match.
+
+### Host integration
+
+- [ ] After restarting the host, open a session in a different working
+      directory and verify the agent can reach the same databases.
+- [ ] Check where the host reports a failed command or hook.
+- [ ] If the graph cites conversations, follow a revision's source back to
+      the original exchange in IR.
+
+Report the configured commands, database and skill locations, which checks
+passed or failed, and anything still unverified. If a restart, approval or
+host event is pending, explain how to finish that check.

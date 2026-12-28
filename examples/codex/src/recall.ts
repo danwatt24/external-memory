@@ -44,6 +44,6 @@ if ("memories" in result) {
     outputCharacters,
     outputBytes: Buffer.byteLength(output + "\n"),
     estimatedOutputTokens: Math.ceil(outputCharacters / 4),
-  });
+  }).catch((error) => console.error("Could not log recall:", error.message));
 }
 console.log(output);

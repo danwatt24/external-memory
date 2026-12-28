@@ -7,10 +7,10 @@
     "format": "prettier --write \"src/**/*.ts\" \"*.json\"",
     "format:check": "prettier --check \"src/**/*.ts\" \"*.json\"",
     "typecheck": "tsc -p tsconfig.json --noEmit",
-    "hook": "tsx src/index.ts",
-    "recall": "tsx src/recall.ts",
-    "sessions": "tsx src/sessions.ts",
-    "knowledge": "tsx src/knowledge.ts"
+    "hook": "node --import tsx src/index.ts",
+    "recall": "node --import tsx src/recall.ts",
+    "sessions": "node --import tsx src/sessions.ts",
+    "knowledge": "node --import tsx src/knowledge.ts"
   },
   "dependencies": {
     "external-memory": "file:../..",

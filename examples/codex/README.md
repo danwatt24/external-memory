@@ -165,12 +165,41 @@ The [adapter](src/utils.ts) keeps its files under `~/.external-memory/`.
   separately. If a snapshot fails, check whether the write committed before retrying.
 - Treat `debug.jsonl` as private. It can contain prompts and responses.
 
+See [knowledge](skills/knowledge/SKILL.md) for graph updates,
+[recall](skills/recall/SKILL.md) for transcript queries and
+[knowledge recovery](skills/knowledge-recovery/SKILL.md) for restoration.
+
+## Troubleshooting
+
+### A hook fails or leaves no log entry
+
 If a hook reports a failure, check the log. The next `Stop` can catch up
 from the last saved offset as long as the transcript is intact. If no log
 entry appears, verify the hook path and working directory. After a workspace
 rename, a thread can retain the old directory. Fully quit and reopen Codex,
 then retry in the same thread.
 
-See [knowledge](skills/knowledge/SKILL.md) for graph updates,
-[recall](skills/recall/SKILL.md) for transcript queries and
-[knowledge recovery](skills/knowledge-recovery/SKILL.md) for restoration.
+### Graph writes need approval or recall reports `Could not log recall`
+
+If the Codex sandbox blocks writes to `~/.external-memory`, you can add
+the directory to the [writable roots](https://developers.openai.com/codex/config-reference/)
+in `~/.codex/config.toml`. This grants **all sandboxed commands** across
+projects using this configuration write access to both databases, backups
+and logs.
+
+Use your absolute path and merge it with any existing roots. Keep
+`sandbox_mode` at the top level and leave your approval policy unchanged.
+
+```toml
+sandbox_mode = "workspace-write"
+
+[sandbox_workspace_write]
+writable_roots = ["/Users/yourname/.external-memory"]
+```
+
+If the directory is missing from the active writable roots, select
+**Custom (config.toml)** in the permissions menu below the chat composer.
+Ask Codex to create and remove a temporary file in `~/.external-memory`
+and repeat the [recall search](#4-verify-a-conversation) inside the sandbox.
+Check `debug.jsonl` for a new `memory.recalled` event with `operation` set to
+`search`. Recall can return results even when logging fails.

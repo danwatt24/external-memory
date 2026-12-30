@@ -67,7 +67,7 @@ export async function knowledgeRecall(
         "-m",
         "gpt-6-luna",
         "-c",
-        'model_reasoning_effort="low"',
+        'model_reasoning_effort="medium"',
         "--output-schema",
         outputSchema,
         "--json",

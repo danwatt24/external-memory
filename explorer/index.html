@@ -1,0 +1,173 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <!-- Allow Cytoscape's container positioning rule and local SVG node icons. -->
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'self'; img-src 'self' data:; style-src 'self' 'sha256-pgvDUBa4IjFA2yuSJ2cqcyxmNYJMborsd0ORcRv9vw8='"
+    />
+    <title>XM Explorer</title>
+    <link rel="stylesheet" href="style.css" />
+    <script defer src="node_modules/cytoscape/dist/cytoscape.min.js"></script>
+    <script defer src="node_modules/markdown-it/dist/browser/markdown-it.umd.min.js"></script>
+    <script defer src="map.js"></script>
+    <script defer src="shared.js"></script>
+    <script defer src="renderer.js"></script>
+  </head>
+  <body>
+    <svg hidden aria-hidden="true">
+      <symbol id="cube" viewBox="0 0 24 24">
+        <path d="M12 2 3 7v10l9 5 9-5V7z M3 7l9 5 9-5 M12 12v10" />
+      </symbol>
+      <symbol id="tag" viewBox="0 0 24 24">
+        <path d="M3 7V5a2 2 0 0 1 2-2h7l10 10-9 9L3 12z" />
+        <circle cx="8" cy="8" r="1.5" />
+      </symbol>
+      <symbol id="clip" viewBox="0 0 24 24">
+        <path
+          d="M20 11 11 20a6 6 0 0 1-8.5-8.5l10-10a4 4 0 0 1 5.7 5.7l-10 10a2 2 0 0 1-2.8-2.8l9-9"
+          transform="translate(1 1) scale(.94)"
+        />
+      </symbol>
+      <symbol id="clock" viewBox="0 0 24 24">
+        <circle cx="12" cy="12" r="9" />
+        <path d="M12 6v6l4 2" />
+      </symbol>
+    </svg>
+    <main>
+      <p id="status" role="status">Opening graph…</p>
+      <div id="canvas" hidden>
+        <div
+          id="map"
+          tabindex="0"
+          role="group"
+          aria-label="Knowledge graph. Use the arrow keys to browse nodes."
+        ></div>
+        <button id="overview" title="Show overview" aria-label="Show overview">
+          <span id="entity-count"></span>
+          <span id="topic-count"></span>
+          <span id="revision-count" hidden></span>
+          <span id="shared-count" hidden></span>
+        </button>
+        <div id="chain-controls" role="group" aria-label="Browse revisions" hidden>
+          <button id="newer">Newer</button>
+          <input
+            id="revision-scroll"
+            type="range"
+            min="0"
+            step="1"
+            aria-label="Scroll to older revisions"
+          />
+          <button id="older">Older</button>
+        </div>
+        <div id="controls" role="group" aria-label="Map controls">
+          <button id="zoom-out" title="Zoom out" aria-label="Zoom out">
+            <svg viewBox="0 0 24 24"><path d="M5 12h14" /></svg>
+          </button>
+          <button id="zoom-in" title="Zoom in" aria-label="Zoom in">
+            <svg viewBox="0 0 24 24"><path d="M5 12h14M12 5v14" /></svg>
+          </button>
+          <button id="fit" title="Fit graph" aria-label="Fit graph">
+            <svg viewBox="0 0 24 24"><path d="M4 10V4h6M14 4h6v6M20 14v6h-6M10 20H4v-6" /></svg>
+          </button>
+        </div>
+      </div>
+      <section hidden aria-live="polite">
+        <header>
+          <small>Current conclusion</small>
+          <time></time>
+          <button id="locate" hidden>Show in graph</button>
+          <button id="show-sources" aria-haspopup="dialog">
+            <svg aria-hidden="true"><use href="#clip" /></svg>
+            <span>Sources</span> <b></b>
+          </button>
+          <button id="history" aria-haspopup="dialog">
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M3 11a9 9 0 1 1 2 7M3 5v6h6M12 7v5l3 2" />
+            </svg>
+            Revision history
+          </button>
+          <button id="dismiss" title="Clear selection" aria-label="Clear selection">
+            <svg viewBox="0 0 24 24"><path d="M5 5l14 14M5 19 19 5" /></svg>
+          </button>
+        </header>
+        <h2></h2>
+        <div id="revision-note" hidden>
+          <small>Observation or reasoning</small>
+          <p></p>
+          <small>Conclusion at the time</small>
+        </div>
+        <p id="conclusion"></p>
+        <div id="topics" role="group" aria-label="Related nodes"></div>
+      </section>
+      <button id="shared" aria-pressed="false">
+        <svg aria-hidden="true"><use href="#clip" /></svg>
+        Shared sources
+      </button>
+      <button id="refresh" title="Refresh graph" aria-label="Refresh graph">
+        <svg viewBox="0 0 24 24"><path d="M20 10a8 8 0 1 0-.8 6M20 4v6h-6" /></svg>
+      </button>
+    </main>
+    <dialog id="history-dialog" aria-labelledby="history-title">
+      <header>
+        <div>
+          <small>Revision history</small>
+          <h2 id="history-title"></h2>
+        </div>
+        <button id="close" aria-label="Close revision history" autofocus>
+          <svg viewBox="0 0 24 24"><path d="M5 5l14 14M5 19 19 5" /></svg>
+        </button>
+      </header>
+      <p id="history-status" role="status"></p>
+      <div id="revisions" role="group" aria-label="Revisions"></div>
+      <article aria-live="polite">
+        <small>Observation or reasoning</small>
+        <p id="reasoning"></p>
+        <small>Conclusion at the time</small>
+        <p id="past-conclusion"></p>
+        <div id="revision-sources"></div>
+      </article>
+    </dialog>
+    <dialog id="sources-dialog" aria-labelledby="sources-title" closedby="any">
+      <header>
+        <h2 id="sources-title">Sources</h2>
+        <form method="dialog">
+          <button aria-label="Close sources" autofocus>
+            <svg viewBox="0 0 24 24"><path d="M5 5l14 14M5 19 19 5" /></svg>
+          </button>
+        </form>
+      </header>
+      <div id="source-groups"></div>
+    </dialog>
+    <template id="source-row">
+      <details>
+        <summary><b></b><span></span></summary>
+        <pre></pre>
+      </details>
+    </template>
+    <template id="conversation">
+      <div class="conversation">
+        <div class="conversation-meta">
+          <time></time>
+          <label><input type="checkbox" /> Show commentary</label>
+        </div>
+      </div>
+    </template>
+    <template id="revision-button">
+      <button>
+        <strong></strong>
+        <b>Current</b>
+        <time></time>
+        <span class="source-count"
+          ><svg aria-hidden="true"><use href="#clip" /></svg><span></span
+        ></span>
+      </button>
+    </template>
+    <template id="topic-button">
+      <button>
+        <svg><use href="#tag" /></svg><span></span>
+      </button>
+    </template>
+  </body>
+</html>

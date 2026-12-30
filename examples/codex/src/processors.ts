@@ -55,7 +55,13 @@ export async function captureInteractions(event: Extract<Hook.Event, { hook_even
         turnId: line.payload.turn_id,
         model: event.model,
         content: item.content[0].text,
-        contentType: item.type === "UserMessage" ? "user" : item.phase,
+        // Codex can label an asynchronous question or update as a final answer mid-turn.
+        contentType:
+          item.type === "UserMessage"
+            ? "user"
+            : item.delivery === "async"
+              ? "commentary"
+              : item.phase,
         createdAt: line.timestamp,
       });
     },

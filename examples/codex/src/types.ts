@@ -8,6 +8,7 @@ export namespace Backfill {
     type: "AgentMessage";
     content: { type: "Text"; text: string }[];
     phase: "commentary" | "final_answer";
+    delivery?: string;
   };
 
   type BaseLine = { timestamp: string; ordinal: number };

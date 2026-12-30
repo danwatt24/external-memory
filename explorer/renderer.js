@@ -30,6 +30,8 @@ function markSelected(container, selected) {
 
 function sourceLabel(locator) {
   if (locator?.spanId != null) return `Span #${locator.spanId}`;
+  if (locator?.source && locator.sessionId && typeof locator.turnId === "string")
+    return `Turn · ${locator.turnId.slice(-8)}`;
   for (const key of ["path", "title", "url", "promptPrefix", "quote", "repo"]) {
     if (typeof locator?.[key] === "string" && locator[key]) return locator[key];
   }
@@ -43,9 +45,13 @@ async function showConversation(row, locator) {
   status.textContent = "Loading conversation…";
   raw.before(status);
   try {
-    const span = await window.xm.readSpan(locator.spanId);
+    const span = await window.xm.readSpan(locator);
     if (!span) {
       status.textContent = "No local interactions.db found.";
+      return;
+    }
+    if (span.unresolved) {
+      status.textContent = "No completed exchange found yet. Reopen after ingestion to try again.";
       return;
     }
     const chat = $("#conversation").content.firstElementChild.cloneNode(true);
@@ -53,7 +59,8 @@ async function showConversation(row, locator) {
       dateStyle: "medium",
       timeStyle: "short",
     });
-    chat.querySelector("time").textContent = span.complete ? date : date + " · Incomplete";
+    const prefix = locator.spanId == null ? `Span #${span.id} · ` : "";
+    chat.querySelector("time").textContent = prefix + date + (span.complete ? "" : " · Incomplete");
     const labels = { user: "You", final_answer: "Assistant", commentary: "Commentary" };
     for (const { contentType, content } of span.messages) {
       const message = document.createElement("div");
@@ -89,10 +96,10 @@ function sourceGroup(label, sources) {
     row.querySelector("b").textContent = kind;
     row.querySelector("span").textContent = sourceLabel(locator);
     row.querySelector("pre").textContent = JSON.stringify(locator, null, 2);
-    if (kind === "conversation" && locator?.spanId != null) {
+    if (kind === "conversation" && (locator?.spanId != null || locator?.turnId != null)) {
       row.addEventListener("toggle", () => {
-        if (row.open && !row.querySelector(".conversation, .span-status"))
-          showConversation(row, locator);
+        if (!row.open) row.querySelector(".span-status")?.remove();
+        else if (!row.querySelector(".conversation")) showConversation(row, locator);
       });
     }
     group.append(row);

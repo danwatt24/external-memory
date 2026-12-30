@@ -40,6 +40,7 @@ export function runRecallCommand(
       "active-session": { type: "string" },
       "include-active": { type: "boolean" },
       session: { type: "string" },
+      turn: { type: "string" },
       span: { type: "string" },
       detail: { type: "string" },
       sort: { type: "string" },
@@ -49,6 +50,9 @@ export function runRecallCommand(
     },
   });
   const query = positionals.join(" ");
+  if (args.turn !== undefined && (!args.turn || !args.session)) {
+    throw new Error("Specify --session and --turn together");
+  }
   const direct = args.session !== undefined || args.span !== undefined;
   const detail = args.detail ?? (direct ? "conversation" : "preview");
   if (!["preview", "conversation", "raw"].includes(detail)) {
@@ -77,13 +81,22 @@ export function runRecallCommand(
     const kind = args.source ?? activeSource?.kind;
     if (!kind || !args.session) throw new Error("Specify --source and --session");
     const source = { kind, sessionId: args.session };
-    const limit = Number(args.limit ?? 5);
-    const from = args.from === undefined ? undefined : new Date(args.from).toISOString();
-    const to = args.to === undefined ? undefined : new Date(args.to).toISOString();
-    selection = { sessionId: args.session, limit, from, to };
-    results = ir
-      .getSessionSpans(source, { limit, from, to })
-      .map((span) => ({ span, matchedIds: [], excerpts: [] }));
+    if (args.turn !== undefined) {
+      if (args.limit !== undefined || args.from !== undefined || args.to !== undefined)
+        throw new Error("Cannot combine --turn with --limit, --from or --to");
+      if (detail === "preview") throw new Error("Use conversation or raw detail for --turn");
+      const span = ir.getResponseSpanByTurn(source, args.turn);
+      if (!span) throw new Error(`No completed span for turn: ${args.turn}`);
+      results = [{ span, matchedIds: [], excerpts: [] }];
+    } else {
+      const limit = Number(args.limit ?? 5);
+      const from = args.from === undefined ? undefined : new Date(args.from).toISOString();
+      const to = args.to === undefined ? undefined : new Date(args.to).toISOString();
+      selection = { sessionId: args.session, limit, from, to };
+      results = ir
+        .getSessionSpans(source, { limit, from, to })
+        .map((span) => ({ span, matchedIds: [], excerpts: [] }));
+    }
   } else {
     const sort = args.sort ?? "relevance";
     if (sort !== "relevance" && sort !== "recent")

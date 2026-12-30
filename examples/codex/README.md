@@ -6,7 +6,10 @@ example lives in the repository and uses the local build of External Memory.
 
 When I ask why we made a decision, Codex can start with the graph's current
 conclusion. If a revision cites a conversation, Codex can follow its span ID
-into IR to read the original exchange.
+or turn reference into IR to read the original exchange.
+
+To explore those connections visually, run [XM Explorer](../../explorer/README.md).
+It reads the same local databases as this example.
 
 ## What runs automatically
 
@@ -14,7 +17,8 @@ into IR to read the original exchange.
   Codex process with hooks disabled. It sends the prompt, working directory,
   graph topic conclusions and, when available, the previous completed exchange
   to the model. Luna returns a short briefing with topic IDs or `no_match`.
-  This adds a model call per prompt.
+  The hook also supplies the current exchange's source directly from the
+  Codex session and turn IDs. This adds no extra model call beyond Luna.
 - **Stop** [reads the transcript](src/processors.ts) from the saved byte
   offset. On first use it reads from the beginning, including earlier turns
   in a resumed session. IR saves messages, the new offset and any changes
@@ -139,12 +143,19 @@ npm --silent --prefix "$example" run recall -- --include-active "violet lighthou
 ```
 
 Look for the session and a matching exchange. To read the full exchange,
-replace `42` with its `spanId`. The same command works with a conversation
-source from a graph revision.
+replace `42` with its `spanId`. For a graph source that identifies a Codex
+turn, use its `sessionId` and `turnId` instead.
 
 ```sh
 npm --silent --prefix "$example" run recall -- --span 42
+npm --silent --prefix "$example" run recall -- --session "<sessionId>" --turn "<turnId>"
 ```
+
+During an exchange, Codex can cite the hook's `Current exchange source`
+immediately by passing it to the knowledge command as
+`--source '{"kind":"conversation","locator":{"source":"codex","sessionId":"…","turnId":"…"}}'`.
+After `Stop` ingests the answer, the same reference opens the full span
+without another graph write.
 
 In an active thread, ordinary search skips messages still in context.
 `--include-active` also lets you search from a terminal outside Codex.

@@ -26,6 +26,9 @@ npm --silent --prefix "<package-root>" run recall -- "search terms"
 # Expand a returned span ID.
 npm --silent --prefix "<package-root>" run recall -- --span 1609
 
+# Open a Codex conversation source by its sessionId and turnId.
+npm --silent --prefix "<package-root>" run recall -- --session "<uuid>" --turn "<turnId>"
+
 # Discover imported sessions; omit --workspace to list all.
 npm --silent --prefix "<package-root>" run sessions -- --workspace curb
 
@@ -50,9 +53,12 @@ npm --silent --prefix "<package-root>" run recall -- --session "<uuid>" \
   retained, including incomplete tails. Date-only values mean UTC midnight; use
   `Z` or explicit timezone offsets for timestamps. `--limit`, `--from`, and `--to`
   require `--session`, which cannot combine with a query, `--span`, or `--sort`.
+- **Turn reads:** Use the exact session and turn from a `source: "codex"`
+  locator. A current turn may still be awaiting ingestion by `Stop`.
+  Like `--span`, this accepts `conversation` or `raw` detail.
 - **Active context:** Keyword search excludes the caller's active messages using
   `CODEX_THREAD_ID`; other sessions remain eligible. Use `--include-active` to
-  search everything or run outside Codex. Direct span and session reads are
+  search everything or run outside Codex. Direct span, turn and session reads are
   unrestricted and require neither that environment variable nor the flag.
 
 ## Output
@@ -62,10 +68,10 @@ Use `--detail` to select:
 | Detail | Contents | Default For |
 | --- | --- | --- |
 | `preview` | Roles and excerpts: keyword-centered snippets for search, message prefixes for session reads | Search |
-| `conversation` | All user prompts and final answers | Span/session reads |
+| `conversation` | All user prompts and final answers | Span, turn and session reads |
 | `raw` | Conversation plus intermediate assistant commentary | None |
 
-Direct `--span` reads accept only conversation or raw detail. Results include
+Direct `--span` and `--turn` reads accept only conversation or raw detail. Results include
 `spanId`, UTC `startDate`/`endDate`, and `complete`. Previews contain `excerpts`;
 conversation/raw contain ordered `messages` and `commentaryOmitted` (always false
 for raw). Square brackets highlight search terms in snippets. `complete: false`

@@ -65,6 +65,7 @@ xm --db ./interactions.db recall --span 42
 ## Examples
 
 - [Codex](https://github.com/danwatt24/external-memory/tree/main/examples/codex) — My personal setup uses hooks and skills to capture conversations automatically, recall relevant knowledge, and revisit the discussions behind decisions.
+- [XM Explorer](https://github.com/danwatt24/external-memory/tree/main/explorer) — Trace a conclusion through its revisions, see which revisions share a source, and read the original conversations in a local Electron app.
 
 ## Documentation
 
@@ -73,3 +74,4 @@ xm --db ./interactions.db recall --span 42
 - [Usage](docs/usage.md) — Use the library or CLI, migrate a database, and take backups.
 - [Interaction recall](docs/interaction-recall.md) — Ingest messages, search transcripts, and reconstruct exchanges.
 - [Development](docs/development.md) — Build, test, package, and author migrations.
+- [Changelog](CHANGELOG.md) — Release highlights and upcoming changes.

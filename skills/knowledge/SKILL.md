@@ -81,8 +81,10 @@ knowledge sources --revision 7
 
 Use `kind` to interpret the JSON `locator`.
 
-- For `conversation`, use the host's transcript tools to expand `locator.spanId`.
-  If the `recall` skill is installed, follow its instructions for `--span`.
+- For `conversation`, use the host's transcript tools or the `recall` skill.
+  Expand `locator.spanId` with `--span`. For a turn reference, use the IR
+  source named by `locator.source` with `--session <sessionId> --turn <turnId>`.
+  A turn becomes readable once its final answer has been ingested.
 - For `repository` or `file`, identify the repository and read the referenced
   path. A commit identifies historical evidence. Check the working tree for
   current behavior.
@@ -168,6 +170,10 @@ For a new revision, include its evidence in the same `revise` call. Repeat
 `--source` with JSON objects containing a nonempty `kind` and a `locator` of
 any JSON type. You can mix these with repeated `--span` flags, shorthand for
 `conversation` sources using verified transcript span IDs. Sources are optional.
+
+If the current exchange is evidence and the host supplies a current exchange
+source, pass that JSON unchanged to `--source`. The host can identify a turn
+before its span exists. Never infer IDs or reuse a previous turn's reference.
 The revision, its sources and the topic pointer are written atomically.
 
 ```sh

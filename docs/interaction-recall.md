@@ -96,6 +96,10 @@ const span = ir.getResponseSpanById(recent[0].id);
 - `getResponseSpanById` accepts any interaction ID in the span. The returned
   span ID is the last message's ID. An earlier ID still resolves after an
   unfinished span gains a final answer.
+- `getResponseSpanByTurn(source, turnId)` looks up a completed span within
+  one source and session. It returns `undefined` until a final answer with
+  that turn ID has been ingested and throws if several answers match.
+  This lets an adapter cite an exchange before it has a local span ID.
 
 ## Command line
 
@@ -107,6 +111,7 @@ xm --db ./interactions.db sessions --workspace Example
 xm --db ./interactions.db recall "apples OR pears" --sort recent
 xm --db ./interactions.db recall "apples" --source editor --active-session one
 xm --db ./interactions.db recall --span 42 --detail raw
+xm --db ./interactions.db recall --source editor --session one --turn turn-7
 xm --db ./interactions.db recall --source editor --session one --from 2026-01-01 --limit 10
 ```
 
@@ -115,9 +120,10 @@ and `--active-session` together to apply eligibility. Use `--session`
 with `--source` to read one session directly.
 
 Search defaults to `--detail preview` with bracketed matches. Session
-previews show message prefixes. Direct span and session reads default to
-`conversation`, which omits commentary. Use `raw` to include it. Direct
-span reads accept only `conversation` and `raw`.
+previews show message prefixes. Direct reads default to `conversation`,
+which omits commentary. Use `raw` to include it. Span and turn reads accept
+only `conversation` and `raw`. The CLI reports an error if a turn has no
+completed span.
 
 Hosts can import `runRecallCommand` from `external-memory/cli` and call
 `runRecallCommand(ir, ["recall", "decide"], source)`. The optional third

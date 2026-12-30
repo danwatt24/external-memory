@@ -11,6 +11,7 @@ const { values: args } = parseArgs({
   options: {
     span: { type: "string" },
     session: { type: "string" },
+    turn: { type: "string" },
     sort: { type: "string" },
     "include-active": { type: "boolean", default: false },
   },
@@ -30,12 +31,13 @@ const outputCharacters = output.length + 1;
 if ("memories" in result) {
   await logger({
     type: "memory.recalled",
-    operation: args.span ? "expand" : args.session ? "session" : "search",
+    operation: args.span || args.turn ? "expand" : args.session ? "session" : "search",
     query: result.query,
     detail: result.detail,
     sort: args.sort ?? "relevance",
     sessionId,
-    targetSessionId: result.sessionId,
+    targetSessionId: args.session,
+    targetTurnId: args.turn,
     limit: result.limit,
     from: result.from,
     to: result.to,

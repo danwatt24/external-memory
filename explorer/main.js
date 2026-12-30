@@ -8,15 +8,24 @@ const interactionsPath = join(homedir(), ".external-memory", "interactions.db");
 let graph;
 let recall;
 
-ipcMain.handle("read-span", async (_, id) => {
-  if (!Number.isSafeInteger(id) || id < 1) throw new Error("Invalid span ID");
+ipcMain.handle("read-span", async (_, { spanId, source, sessionId, turnId }) => {
+  if (spanId != null) {
+    if (!Number.isSafeInteger(spanId) || spanId < 1) throw new Error("Invalid span ID");
+  } else if (![source, sessionId, turnId].every((id) => typeof id === "string" && id)) {
+    throw new Error("Missing source, session ID or turn ID");
+  }
   if (!existsSync(interactionsPath)) return null;
   const { InteractionRecall } = await import("external-memory");
   recall ??= new InteractionRecall(interactionsPath);
-  const { complete, messages } = recall.getResponseSpanById(id);
+  const span =
+    spanId != null
+      ? recall.getResponseSpanById(spanId)
+      : recall.getResponseSpanByTurn({ kind: source, sessionId }, turnId);
+  if (!span) return { unresolved: true };
   return {
-    complete,
-    messages: messages.map(({ contentType, content, createdAt }) => ({
+    id: span.id,
+    complete: span.complete,
+    messages: span.messages.map(({ contentType, content, createdAt }) => ({
       contentType,
       content,
       createdAt,

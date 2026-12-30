@@ -198,6 +198,24 @@ export class InteractionRecall {
       .all();
   }
 
+  getResponseSpanByTurn(source: InteractionSource, turnId: string): ResponseSpan | undefined {
+    // A prompt can precede ingestion of its answer. Only anchor on a completed turn.
+    const answers = this._db
+      .select({ id: interactions.id })
+      .from(interactions)
+      .where(
+        and(
+          inSession(source),
+          eq(interactions.turnId, turnId),
+          eq(interactions.contentType, "final_answer"),
+        ),
+      )
+      .limit(2)
+      .all();
+    if (answers.length > 1) throw new Error(`Multiple final answers for turn: ${turnId}`);
+    return answers.length ? this.getResponseSpanById(answers[0].id) : undefined;
+  }
+
   getResponseSpanById(id: number): ResponseSpan {
     const anchor = this._db
       .select({

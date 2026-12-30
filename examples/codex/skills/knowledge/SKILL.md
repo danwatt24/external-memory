@@ -20,3 +20,7 @@ npm --silent --prefix "/absolute/path/to/examples/codex" run knowledge --
 This command uses `~/.external-memory/knowledge.db` and takes snapshots
 after migrations and writes. Check the path before opening an existing
 graph. Even a read can create or migrate the database.
+
+The prompt hook supplies `Current exchange source` even on `no_match`.
+When citing this exchange, copy its complete JSON into `--source` on the
+knowledge command. After `Stop`, the recall skill can open the turn.

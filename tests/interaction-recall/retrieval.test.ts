@@ -60,6 +60,51 @@ it("expands any anchor by source ordinal, including multiple prompts and unfinis
   expect(ir.getResponseSpanById(7)).toMatchObject({ id: 8, complete: true });
 });
 
+it("resolves a turn citation only once its own source and session have a final answer", () => {
+  const ir = new InteractionRecall(":memory:");
+  ir.migrate();
+  const read = () => ir.getResponseSpanByTurn(source, "same-turn");
+  expect(read()).toBeUndefined();
+  for (const other of [
+    { ...source, kind: "other" },
+    { ...source, sessionId: "two" },
+  ]) {
+    ir.ingest({
+      cursor: ir.getCursor(other),
+      bytesRead: 1,
+      interactions: [message(0, "final_answer", "Unrelated")],
+    });
+  }
+  const cursor = ir.ingest({
+    cursor: ir.getCursor(source),
+    bytesRead: 1,
+    interactions: [message(0, "user", "Why?"), message(1, "commentary", "Checking")],
+  });
+  expect(read()).toBeUndefined();
+  ir.ingest({ cursor, bytesRead: 1, interactions: [message(2, "final_answer", "Because")] });
+  const span = ir.getSessionSpans(source)[0];
+  expect(read()).toEqual(span);
+  const args = ["recall", "--session", "one", "--turn", "same-turn"];
+  expect(runRecallCommand(ir, [...args, "--source", "editor"])).toEqual(
+    runRecallCommand(ir, ["recall", "--span", String(span.id)]),
+  );
+  expect(runRecallCommand(ir, [...args, "--detail", "raw"], source).result).toMatchObject({
+    memories: [
+      { messages: [{ content: "Why?" }, { content: "Checking" }, { content: "Because" }] },
+    ],
+  });
+});
+
+it("does not guess when turn citations are ambiguous, incomplete or incorrectly scoped", () => {
+  const ir = fixture();
+  const run = (...args: string[]) => runRecallCommand(ir, ["recall", ...args], source);
+  expect(() => run("--session", "one", "--turn", "same-turn")).toThrow(/Multiple final/);
+  expect(() => run("--session", "one", "--turn", "unknown")).toThrow(/No completed/);
+  expect(() => run("--turn", "t")).toThrow(/session/);
+  expect(() => run("--session", "one", "--turn", "t", "--span", "1")).toThrow(/span/);
+  expect(() => run("--session", "one", "--turn", "t", "--limit", "2")).toThrow(/limit/);
+});
+
 it("keeps whole overlapping spans, limits newest first and returns them in source order", () => {
   const ir = fixture();
   const ids = (options: Parameters<typeof ir.getSessionSpans>[1]) =>

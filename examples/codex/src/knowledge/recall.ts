@@ -24,6 +24,12 @@ export async function knowledgeRecall(
   event: Extract<Hook.Event, { hook_event_name: "UserPromptSubmit" }>,
 ) {
   const started = Date.now();
+  // This reference comes from the host event, independently of Luna's retrieval.
+  const source = {
+    kind: "conversation",
+    locator: { source: "codex", sessionId: event.session_id, turnId: event.turn_id },
+  };
+  const citation = `Current exchange source: ${JSON.stringify(source)}`;
   try {
     const { graph } = await openKnowledgeGraph();
     const interactions = openInteractionRecall();
@@ -119,7 +125,7 @@ export async function knowledgeRecall(
     const hookOutput = JSON.stringify({
       hookSpecificOutput: {
         hookEventName: "UserPromptSubmit",
-        additionalContext: context,
+        additionalContext: `${context}\n${citation}`,
       },
     });
 
@@ -154,6 +160,7 @@ export async function knowledgeRecall(
     console.log(
       JSON.stringify({
         systemMessage: `Codex LTM couldn't retrieve knowledge for this prompt. Check ${storage.log}.`,
+        hookSpecificOutput: { hookEventName: "UserPromptSubmit", additionalContext: citation },
       }),
     );
   }

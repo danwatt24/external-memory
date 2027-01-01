@@ -6,7 +6,7 @@ let sharedView = false;
 let chain = [];
 let chainPosition = 0;
 let slideFrame;
-let citationsBySource = new Map();
+let sourceIndex;
 
 // Archived messages are untrusted. Keep HTML literal and never fetch embedded images.
 const markdown = markdownit({ html: false, breaks: true });
@@ -28,7 +28,13 @@ function markSelected(container, selected) {
   }
 }
 
-function sourceLabel(locator) {
+function sourceLabel({ kind, locator }) {
+  if (
+    kind === "revision" &&
+    Number.isSafeInteger(locator?.revisionId) &&
+    Object.keys(locator).length === 1
+  )
+    return `Revision #${locator.revisionId}`;
   if (locator?.spanId != null) return `Span #${locator.spanId}`;
   if (locator?.source && locator.sessionId && typeof locator.turnId === "string")
     return `Turn · ${locator.turnId.slice(-8)}`;
@@ -94,7 +100,7 @@ function sourceGroup(label, sources) {
   for (const { kind, locator } of sources) {
     const row = $("#source-row").content.firstElementChild.cloneNode(true);
     row.querySelector("b").textContent = kind;
-    row.querySelector("span").textContent = sourceLabel(locator);
+    row.querySelector("span").textContent = sourceLabel({ kind, locator });
     row.querySelector("pre").textContent = JSON.stringify(locator, null, 2);
     if (kind === "conversation" && (locator?.spanId != null || locator?.turnId != null)) {
       row.addEventListener("toggle", () => {
@@ -234,7 +240,56 @@ function showInlineSources(node) {
     x: node.position("x") + direction * dx,
     y: node.position("y") + dy,
   });
-  const split = Math.ceil(sources.size / 2);
+  function addCitation(owner, position) {
+    const id = "inline-citation-" + owner.revision.id;
+    return cy.add({
+      classes: "inline citation inline-citation " + side,
+      data: {
+        id,
+        name: `#${owner.revision.id} · ${owner.topic.name}\n${owner.entity.name}`,
+        ...owner,
+      },
+      position,
+    });
+  }
+
+  // A revision may already be on the rail, or linked through another source.
+  function findCitation(owner) {
+    const id = owner.revision.id;
+    const visible = cy.$id("revision-" + id).not(".preview");
+    return visible.length ? visible : cy.$id("inline-citation-" + id);
+  }
+
+  let citationRow = 0;
+  function cite(owner, incoming) {
+    let other = findCitation(owner);
+    if (!other.length) {
+      other = addCitation(owner, position(112, -96 - citationRow++ * 62));
+    }
+    const [source, target] = incoming ? [other, node] : [node, other];
+    cy.add({
+      classes: other.is(".revision") ? "inline cites arc" : "inline cites",
+      data: {
+        source: source.id(),
+        target: target.id(),
+        bend: source.position("x") < target.position("x") ? -88 : 88,
+      },
+    });
+  }
+
+  // Only an exact local revision locator replaces a paperclip.
+  for (const key of sources.keys()) {
+    const owner = sourceIndex.revisions.get(key);
+    if (!owner || owner.revision.id === revision.id) continue;
+    cite(owner, false);
+    sources.delete(key);
+  }
+  const incoming = sourceIndex.groups.get(revisionKey(revision.id));
+  for (const owner of incoming?.owners.values() ?? []) {
+    if (owner.revision.id !== revision.id) cite(owner, true);
+  }
+
+  const split = node.connectedEdges(".cites").length ? 0 : Math.ceil(sources.size / 2);
   let row = 0;
   for (const [key, reference] of sources) {
     const id = "inline-source-" + row;
@@ -245,10 +300,10 @@ function showInlineSources(node) {
       position: position(102, dy),
     });
     link(node.id(), id);
-    for (const owner of citationsBySource.get(key)?.owners.values() ?? []) {
+    for (const owner of sourceIndex.groups.get(key)?.owners.values() ?? []) {
       if (owner.revision.id === revision.id) continue;
-      const visible = cy.$id("revision-" + owner.revision.id);
-      if (visible.length && !visible.is(".preview")) {
+      const visible = findCitation(owner);
+      if (visible.length) {
         link(visible.id(), id);
         continue;
       }
@@ -262,17 +317,11 @@ function showInlineSources(node) {
   );
   let i = 0;
   for (const [owner, targets] of others) {
-    const id = "inline-citation-" + owner.revision.id;
-    cy.add({
-      classes: "inline citation inline-citation " + side,
-      data: {
-        id,
-        name: `#${owner.revision.id} · ${owner.topic.name}\n${owner.entity.name}`,
-        ...owner,
-      },
-      position: position(Math.max(296, end + 64), (i++ - (others.size - 1) / 2) * 56),
-    });
-    for (const target of targets) link(id, target);
+    const other = addCitation(
+      owner,
+      position(Math.max(296, end + 64), (i++ - (others.size - 1) / 2) * 56),
+    );
+    for (const target of targets) link(other.id(), target);
   }
 }
 
@@ -422,7 +471,7 @@ async function refresh(shared = sharedView, locate = null) {
     const entities = await window.xm.readGraph();
     if (!entities) throw new Error("No graph found at ~/.external-memory/knowledge.db.");
     if (!entities.length) throw new Error("No entities yet.");
-    citationsBySource = await indexSources(entities);
+    sourceIndex = await indexSources(entities);
     $("#status").hidden = true;
     $("#canvas").hidden = false;
 
@@ -436,7 +485,7 @@ async function refresh(shared = sharedView, locate = null) {
     $("#entity-count").hidden = $("#topic-count").hidden = shared;
     $("#shared-count").hidden = !shared;
     if (shared) {
-      const groups = [...citationsBySource.values()].filter((group) => group.owners.size > 1);
+      const groups = [...sourceIndex.groups.values()].filter((group) => group.owners.size > 1);
       drawShared(groups);
       const count = cy.nodes(".citation").length;
       $("#shared-count").textContent =

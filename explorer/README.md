@@ -37,7 +37,9 @@ XM with `npm run build` after changing the library.
    or open **Revision history** to browse the full list.
 2. Select a revision to reveal its sources. Click a blue paperclip to
    inspect a reference. If other revisions cite the same source, follow
-   their links to see how they used it.
+   their links to see how they used it. A purple **cites** arrow points
+   from a revision to the local revision it references. Select either
+   end to explore that revision in its own topic.
 3. Open a conversation source to read the exchange. **Show commentary**
    includes intermediate assistant messages. If the turn is still in
    progress, reopen the source after the final answer has been recorded.

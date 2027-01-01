@@ -127,6 +127,27 @@ const cy = cytoscape({
     { selector: "edge.reference", style: { "line-style": "dashed", "line-color": "#92aecf" } },
     { selector: "edge.reference.active", style: { "line-color": "#3469b3" } },
     {
+      selector: "edge.cites",
+      style: {
+        "line-color": "#7951b9",
+        "target-arrow-color": "#7951b9",
+        "target-arrow-shape": "triangle",
+        "arrow-scale": 1.2,
+        label: "cites",
+        "font-family": "system-ui, sans-serif",
+        "font-size": 12,
+        "font-weight": 600,
+        color: "#6740a5",
+        "text-background-color": "#f8f9fc",
+        "text-background-opacity": 1,
+        "text-background-padding": 3,
+      },
+    },
+    {
+      selector: "edge.cites.arc",
+      style: { "curve-style": "unbundled-bezier", "control-point-distances": "data(bend)" },
+    },
+    {
       selector: "node.inline",
       style: {
         width: 26,

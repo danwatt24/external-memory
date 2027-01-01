@@ -11,13 +11,19 @@ function sourceKey({ kind, locator }) {
   });
 }
 
+function revisionKey(revisionId) {
+  return sourceKey({ kind: "revision", locator: { revisionId } });
+}
+
 async function indexSources(entities) {
   const groups = new Map();
+  const revisions = new Map();
   for (const entity of entities) {
     for (const topic of entity.topics) {
       const history = await window.xm.readRevisions(topic.id);
       for (const revision of history) {
         const owner = { entity, topic, revision };
+        revisions.set(revisionKey(revision.id), owner);
         for (const source of revision.sources) {
           const key = sourceKey(source);
           if (!groups.has(key)) groups.set(key, { source, owners: new Map() });
@@ -26,13 +32,13 @@ async function indexSources(entities) {
       }
     }
   }
-  return groups;
+  return { groups, revisions };
 }
 
 function sourceName(source) {
   return source.kind === "file" && typeof source.locator?.path === "string"
     ? source.locator.path.split("/").pop()
-    : sourceLabel(source.locator);
+    : sourceLabel(source);
 }
 
 function drawShared(groups) {
@@ -95,7 +101,7 @@ function showSharedSource(node) {
   const citations = node.incomers(".citation");
   $("section small").textContent = `Shared ${source.kind} · ${citations.length} revisions`;
   $("section time").textContent = "";
-  $("section h2").textContent = sourceLabel(source.locator);
+  $("section h2").textContent = sourceLabel(source);
   $("#history").hidden = $("#revision-note").hidden = true;
   $("#conclusion").textContent = "";
   $("#source-groups").replaceChildren(sourceGroup("Shared source", [source]));

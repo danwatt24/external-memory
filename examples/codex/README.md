@@ -15,8 +15,13 @@ It reads the same local databases as this example.
 
 - **UserPromptSubmit** runs [Luna](src/knowledge/recall.ts) in a separate
   Codex process with hooks disabled. It sends the prompt, working directory,
-  graph topic conclusions and, when available, the previous completed exchange
-  to the model. Luna returns a short briefing with topic IDs or `no_match`.
+  graph topic conclusions, the previous completed exchange when available,
+  and up to four other complete spans from a local full-text search.
+  These spans can include other sessions and intermediate assistant commentary.
+  Luna works from the supplied data without research tools. It returns a short
+  briefing with topic IDs, span IDs, or both, or reports `no_match`.
+  Either outcome can include a suggestion for the primary model to review.
+  Suggestions never trigger automatic graph writes.
   The hook also supplies the current exchange's source directly from the
   Codex session and turn IDs. This adds no extra model call beyond Luna.
 - **Stop** [reads the transcript](src/processors.ts) from the saved byte
@@ -162,7 +167,9 @@ In an active thread, ordinary search skips messages still in context.
 
 Check `~/.external-memory/debug.jsonl` for a `memory.recalled` event with
 `operation` set to `knowledge`. Both `relevant` and `no_match` indicate
-successful retrieval. An empty graph should produce `no_match`.
+successful execution. An empty graph can still yield a relevant interaction.
+Compare `previousSpanId` and `suppliedSpanIds` with `result.spanIds` to see
+which exchanges Luna received and which it cited.
 
 ## Storage and recovery
 

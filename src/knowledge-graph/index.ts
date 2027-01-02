@@ -4,9 +4,10 @@ export type {
   InsertEntity,
   InsertRevision,
   InsertSource,
-  InsertTopic,
+  InsertEdge,
   Revision,
   Source,
   SourceOwner,
-  Topic,
+  Edge,
+  RevisionOwner,
 } from "./schema.js";

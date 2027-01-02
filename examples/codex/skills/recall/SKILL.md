@@ -9,7 +9,7 @@ description: Retrieve source conversations when historical evidence is missing o
 
 Retrieve evidence before claiming historical details absent from visible context;
 confidence or reasoning effort is not a substitute. Self-contained work needs no
-lookup. Prefer `knowledge` for current entity/topic understanding, but use recall
+lookup. Prefer `knowledge` for current entity and relationship conclusions, but use recall
 directly for exact wording, recent events, or when it better fits the request or
 the graph is missing, ambiguous, or insufficient. This is not a mandatory pipeline.
 

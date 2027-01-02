@@ -131,7 +131,7 @@ main {
   border-radius: 50%;
   background: var(--purple);
 }
-#overview #topic-count::before {
+#overview #edge-count::before {
   background: var(--teal);
 }
 #controls {
@@ -153,13 +153,13 @@ main {
   color: #656b85;
   margin-left: 8px;
 }
-#topics {
+#connections {
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
   color: #535970;
 }
-#topics button {
+#connections button {
   padding: 7px 10px;
   color: var(--teal);
   background: #e2f6ef;
@@ -167,10 +167,10 @@ main {
   font-size: 13px;
   max-width: 100%;
 }
-#topics button:hover {
+#connections button:hover {
   background: #c9ede6;
 }
-#topics svg {
+#connections svg {
   width: 16px;
   height: 16px;
 }
@@ -660,4 +660,102 @@ section:has(#locate:not([hidden])) header {
 }
 section:has(#locate:not([hidden])) time {
   margin: 0 12px 0 auto;
+}
+#playback {
+  padding: 12px 20px 14px;
+  background: white;
+  border-top: 1px solid var(--line);
+}
+.timeline-info,
+#scrubber {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+#date,
+#progress {
+  flex: none;
+  font-variant-numeric: tabular-nums;
+}
+#progress {
+  margin-left: auto;
+  color: #626883;
+  font-size: 12px;
+}
+#event {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 14px;
+}
+#scrubber {
+  margin-top: 9px;
+  gap: 5px;
+}
+#scrubber button,
+#speed {
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 8px;
+  color: #555b75;
+}
+#scrubber button:hover:not(:disabled),
+#reverse[aria-pressed="true"] {
+  color: var(--purple);
+  background: #eeebff;
+}
+#scrubber button:disabled {
+  color: #b2b6c7;
+  cursor: default;
+}
+#scrubber #play {
+  background: var(--purple);
+  color: white;
+  border-radius: 50%;
+  width: 36px;
+  height: 36px;
+}
+#scrubber #play:hover:not(:disabled) {
+  background: #4936b4;
+  color: white;
+}
+#play svg {
+  fill: currentColor;
+  stroke-width: 1;
+}
+#playback.reverse #play svg {
+  transform: scaleX(-1);
+}
+#speed,
+#scrubber #latest {
+  width: auto;
+  font: 600 13px system-ui;
+  cursor: pointer;
+}
+#speed {
+  background: white;
+  border: 1px solid var(--line);
+  padding: 0 6px;
+}
+#scrubber #latest {
+  background: #eeebff;
+  color: var(--purple);
+  padding: 0 12px;
+  margin-left: 6px;
+}
+#scrubber #latest:disabled {
+  color: var(--teal);
+  background: #e2f6ef;
+  cursor: default;
+}
+#moment {
+  flex: 1;
+  min-width: 50px;
+  accent-color: var(--purple);
+  cursor: pointer;
+  margin: 0 9px;
+}
+#connections:not(:empty) {
+  margin-top: 10px;
 }

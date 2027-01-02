@@ -15,11 +15,11 @@ It reads the same local databases as this example.
 
 - **UserPromptSubmit** runs [Luna](src/knowledge/recall.ts) in a separate
   Codex process with hooks disabled. It sends the prompt, working directory,
-  graph topic conclusions, the previous completed exchange when available,
+  current entity and edge conclusions, the previous completed exchange when available,
   and up to four other complete spans from a local full-text search.
   These spans can include other sessions and intermediate assistant commentary.
   Luna works from the supplied data without research tools. It returns a short
-  briefing with topic IDs, span IDs, or both, or reports `no_match`.
+  briefing citing entity, edge or span IDs, or reports `no_match`.
   Either outcome can include a suggestion for the primary model to review.
   Suggestions never trigger automatic graph writes.
   The hook also supplies the current exchange's source directly from the

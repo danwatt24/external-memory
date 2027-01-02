@@ -1,13 +1,14 @@
 ---
 name: knowledge
-description: Consult the knowledge graph before relying on assumptions about prior context. Maintain concise topic conclusions and linked reasoning when ordinary work uncovers durable knowledge, corrections, or gaps worth filling.
+description: Consult the knowledge graph before relying on assumptions about prior context. Maintain concise entity and relationship conclusions and linked reasoning when ordinary work uncovers durable knowledge, corrections, or gaps worth filling.
 ---
 
 # Knowledge
 
-Entities group topics. A topic's current revision records its conclusion and
-the observations or reasoning that led there. Treat these as curated
-interpretations that can change with new evidence.
+Entities identify subjects. Directed edges connect two entities. Each entity
+and edge has its own revision history. Its current revision records the
+conclusion and the observations or reasoning that led there. Treat these
+as curated interpretations that can change with new evidence.
 
 ## Choose the command
 
@@ -45,12 +46,15 @@ retrying or restoring. Never bypass a denial or weaken permissions on your own.
 
 ## Read
 
-Before relying on assumptions about prior context, check the relevant topic
+Before relying on assumptions about prior context, check the relevant
 conclusions. If supplied context already answers the question, use it.
 Self-contained work needs no lookup.
 
-Discover entities and topics through the lists below. Read only relevant
-conclusions and expand history as needed. Example IDs are illustrative.
+Use `edges --entity` to find incoming and outgoing relationships. Read
+`fromEntityId` and `toEntityId` in order. Entity and edge IDs can overlap.
+Check each record's own `active` state. False means inactive, null means
+unrevised. An inactive entity can still have active edges. A missing edge
+doesn't prove a relationship is absent. Example IDs are illustrative.
 
 When context is incomplete, stale, or contested, check revisions, supporting
 spans, or current project evidence. Use transcript recall directly for exact
@@ -58,9 +62,11 @@ wording, recent events, or whenever it better fits the task.
 
 ```sh
 knowledge entities
-knowledge topics --entity 1
-knowledge topic --topic 1
-knowledge revisions --topic 1
+knowledge entity --entity 1
+knowledge edges --entity 1
+knowledge edge --edge 1
+knowledge revisions --entity 1
+knowledge revisions --edge 1
 ```
 
 ### Follow sources
@@ -71,11 +77,11 @@ Read relevant project documentation directly, including references in
 
 Each source has one owner. `revisions` includes each revision's sources.
 Use `sources` with exactly one owner to see its direct references, including
-source IDs. A topic's own sources are separate from its current revision's.
+source IDs. An owner's direct sources are separate from its revision sources.
 
 ```sh
 knowledge sources --entity 1
-knowledge sources --topic 1
+knowledge sources --edge 1
 knowledge sources --revision 7
 ```
 
@@ -113,43 +119,50 @@ lookup, a correction, or a time-consuming reconstruction from other sources.
 
 ## Organization
 
-Entities name independently identifiable subjects; topics describe their aspects.
-Being a noun is not enough to distinguish them. Check whether a proposed entity
-combines an existing subject with an aspect better placed under it as a topic.
+Put general understanding on the entity and relationship-specific
+understanding on the edge. For example, a project's reasons for using
+SQLite belong on the project → SQLite edge. Other projects may use it
+differently. Check the endpoints and history before reusing an edge.
 
-Prefer a relevant existing topic. Start with broad, coherent topics and split
-them when independent conclusions or selective retrieval would be useful.
-Entities cannot currently be attached to other entities as topics.
+Start with the detail the evidence warrants. Introduce more specific
+subjects when you need to find or revise that understanding independently.
+Check meaning before treating matching names as the same subject.
 
 ## Record
 
-Before creating an entity or topic, check existing records and briefly propose
-the placement and initial content: the entity, topic, and observation to record.
-Wait for confirmation unless the user has already explicitly requested that
-structure. Execution approval alone is not confirmation of the proposed
-organization.
+Before creating an entity or edge, check existing records and briefly propose
+the subject or directed relationship and the initial content. Wait for
+confirmation unless the user has already explicitly requested that structure.
+Execution approval alone does not confirm the proposed organization.
 
-Existing-topic revisions have standing permission: preserve meaningful
-observations, decisions, and corrections during ordinary work without asking each
-time, including changed understanding from investigation. Do not record every
-interaction or start unrelated maintenance. This authorizes knowledge records,
-not implementation changes or bypassing execution approvals.
+For existing entities and edges, preserve meaningful observations, decisions
+and corrections during ordinary work without asking each time. Skip unrelated
+maintenance. This permission covers knowledge records only. Respect execution
+approvals and separate restrictions on implementation changes.
 
 Distinguish stated preferences and agreements from agent observations or tentative
-interpretations. Preserve uncertainty, scope, and qualifications; describe
-preferences rather than silently turning them into standing instructions. Keep
+interpretations. Preserve uncertainty, scope, and qualifications. Describe
+preferences without silently turning them into standing instructions. Keep
 explicitly established instructions identifiable as such.
 
 Label tentative interpretations `Hypothesis:` in revision content and retain that
 status in the current conclusion while relevant. Source links establish where an
 idea came from, not that it is supported. When evidence changes
-its status, record the reasoning in a new revision; do not silently promote it to
+its status, record the reasoning in a new revision. Do not silently promote it to
 an established finding. This is a prose convention, not a database-enforced state.
 
 ```sh
 knowledge create-entity --name "Project"
-knowledge create-topic --entity 1 --name "Storage"
+knowledge create-entity --name "SQLite"
+knowledge create-edge --from 1 --to 2
 ```
+
+Use the IDs returned by the commands. Revise exactly one entity or edge.
+The first revision defaults to active. Later revisions inherit the prior
+state and label unless specified. Use `--active false` to retire a record,
+`--active true` to revive it, and `--label` for a short description.
+Endpoints are fixed. Retire an obsolete relationship without changing its
+endpoints or automatically retiring its neighbors.
 
 Read the full existing conclusion before every revision. Put the new observation
 or reasoning in `content`. Write `conclusion` as a concise, self-contained account
@@ -161,7 +174,7 @@ reuse it. Keep proposals distinct from agreements.
 ### Record sources
 
 Choose the narrowest useful owner. Link a repository to its project entity,
-a design document to its topic, or a specific commit to the revision it supports.
+a design document to its edge, or a specific commit to the revision it supports.
 Record only references you can identify accurately. Include enough context
 to find the source again, such as repository, relative path and commit when
 relevant. Check existing sources to avoid duplicates.
@@ -174,23 +187,23 @@ any JSON type. You can mix these with repeated `--span` flags, shorthand for
 If the current exchange is evidence and the host supplies a current exchange
 source, pass that JSON unchanged to `--source`. The host can identify a turn
 before its span exists. Never infer IDs or reuse a previous turn's reference.
-The revision, its sources and the topic pointer are written atomically.
+The revision, its sources and the owner’s pointer are written atomically.
 
 ```sh
-knowledge revise --topic 1 \
+knowledge revise --edge 1 --label "uses" \
   --content "The project documents the storage decision." \
   --conclusion "The project uses SQLite for local storage." \
   --span 2794 --source '{"kind":"file","locator":{"repo":"project","path":"docs/storage.md"}}'
 ```
 
 To attach evidence to an existing owner without changing a conclusion, use
-`add-source` with one of `--entity`, `--topic` or `--revision` and a single
+`add-source` with one of `--entity`, `--edge` or `--revision` and a single
 `--source` or `--span`. Use a new revision if the evidence changes understanding.
 
 ```sh
 knowledge add-source --entity 1 \
   --source '{"kind":"repository","locator":{"path":"/path/to/project"}}'
-knowledge add-source --topic 1 \
+knowledge add-source --edge 1 \
   --source '{"kind":"file","locator":{"repo":"project","path":"docs/storage.md"}}'
 knowledge add-source --revision 7 --span 3140
 ```

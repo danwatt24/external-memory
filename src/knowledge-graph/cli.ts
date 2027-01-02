@@ -10,7 +10,11 @@ export function runCommand(db: KnowledgeGraph, argv: string[]) {
     allowPositionals: true,
     options: {
       entity: { type: "string" },
-      topic: { type: "string" },
+      edge: { type: "string" },
+      from: { type: "string" },
+      to: { type: "string" },
+      active: { type: "string" },
+      label: { type: "string" },
       revision: { type: "string" },
       name: { type: "string" },
       content: { type: "string" },
@@ -20,23 +24,35 @@ export function runCommand(db: KnowledgeGraph, argv: string[]) {
     },
   });
 
-  function required(name: "entity" | "topic" | "name" | "content" | "conclusion") {
+  function required(name: "name" | "content" | "conclusion") {
     const value = args[name];
     if (!value) throw new Error(`Missing --${name}`);
     return value;
   }
 
+  function idFor(key: "entity" | "edge" | "revision" | "from" | "to") {
+    if (args[key] === undefined) throw new Error("Missing --" + key);
+    const id = Number(args[key]);
+    if (!Number.isSafeInteger(id) || id < 1) throw new Error("Invalid --" + key + " ID");
+    return id;
+  }
+
+  function revisionOwner() {
+    const owner = sourceOwner();
+    if (owner.revisionId !== undefined) throw new Error("Use --entity or --edge for revisions");
+    return owner;
+  }
+
   function sourceOwner(): SourceOwner {
-    const owners = (["entity", "topic", "revision"] as const).filter(
+    const owners = (["entity", "edge", "revision"] as const).filter(
       (key) => args[key] !== undefined,
     );
     if (owners.length !== 1)
-      throw new Error("Specify exactly one of --entity, --topic or --revision");
+      throw new Error("Specify exactly one of --entity, --edge or --revision");
     const [owner] = owners;
-    const id = Number(args[owner]);
-    if (!Number.isSafeInteger(id) || id < 1) throw new Error(`Invalid --${owner} ID`);
+    const id = idFor(owner);
     if (owner === "entity") return { entityId: id };
-    if (owner === "topic") return { topicId: id };
+    if (owner === "edge") return { edgeId: id };
     return { revisionId: id };
   }
 
@@ -60,6 +76,11 @@ export function runCommand(db: KnowledgeGraph, argv: string[]) {
     throw new Error("Use --source or --span with revise or add-source");
   }
 
+  if ((args.active !== undefined || args.label !== undefined) && command !== "revise")
+    throw new Error("Use --active or --label with revise");
+  if (args.active !== undefined && args.active !== "true" && args.active !== "false")
+    throw new Error("Expected --active true or false");
+
   let result;
   let changed = false;
 
@@ -71,19 +92,23 @@ export function runCommand(db: KnowledgeGraph, argv: string[]) {
       result = db.createEntity(required("name"));
       changed = true;
       break;
-    case "topics":
-      result = db.getTopics(Number(required("entity")));
+    case "entity":
+      result = db.getEntity(idFor("entity"));
+      if (!result) throw new Error("Unknown entity ID: " + args.entity);
       break;
-    case "create-topic":
-      result = db.createTopic(Number(required("entity")), required("name"));
+    case "edges":
+      result = db.getEdges(args.entity === undefined ? undefined : idFor("entity"));
+      break;
+    case "create-edge":
+      result = db.createEdge(idFor("from"), idFor("to"));
       changed = true;
       break;
-    case "topic":
-      result = db.getTopic(Number(required("topic")));
-      if (!result) throw new Error(`Unknown topic ID: ${args.topic}`);
+    case "edge":
+      result = db.getEdge(idFor("edge"));
+      if (!result) throw new Error(`Unknown edge ID: ${args.edge}`);
       break;
     case "revisions":
-      result = db.getRevisions(Number(required("topic")));
+      result = db.getRevisions(revisionOwner());
       break;
     case "sources":
       result = db.getSources(sourceOwner());
@@ -98,7 +123,9 @@ export function runCommand(db: KnowledgeGraph, argv: string[]) {
     }
     case "revise":
       result = db.addRevision({
-        topicId: Number(required("topic")),
+        ...revisionOwner(),
+        active: args.active === undefined ? undefined : args.active === "true",
+        label: args.label === "" ? null : args.label,
         content: required("content"),
         conclusion: required("conclusion"),
         sources: readSources(),
@@ -107,7 +134,7 @@ export function runCommand(db: KnowledgeGraph, argv: string[]) {
       break;
     default:
       throw new Error(
-        "Choose entities, create-entity, topics, create-topic, topic, revisions, revise, sources, or add-source",
+        "Choose entities, entity, create-entity, edges, create-edge, edge, revisions, revise, sources, or add-source",
       );
   }
 

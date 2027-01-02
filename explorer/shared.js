@@ -15,20 +15,17 @@ function revisionKey(revisionId) {
   return sourceKey({ kind: "revision", locator: { revisionId } });
 }
 
-async function indexSources(entities) {
+function indexSources(subjects) {
   const groups = new Map();
   const revisions = new Map();
-  for (const entity of entities) {
-    for (const topic of entity.topics) {
-      const history = await window.xm.readRevisions(topic.id);
-      for (const revision of history) {
-        const owner = { entity, topic, revision };
-        revisions.set(revisionKey(revision.id), owner);
-        for (const source of revision.sources) {
-          const key = sourceKey(source);
-          if (!groups.has(key)) groups.set(key, { source, owners: new Map() });
-          groups.get(key).owners.set(revision.id, owner);
-        }
+  for (const subject of subjects) {
+    for (const revision of subject.history) {
+      const owner = { subject, revision };
+      revisions.set(revisionKey(revision.id), owner);
+      for (const source of revision.sources) {
+        const key = sourceKey(source);
+        if (!groups.has(key)) groups.set(key, { source, owners: new Map() });
+        groups.get(key).owners.set(revision.id, owner);
       }
     }
   }
@@ -48,12 +45,12 @@ function drawShared(groups) {
     const name = sourceName(source);
     cy.add({ classes: "shared source", data: { id: target, name, reference: source } });
     for (const owner of owners.values()) {
-      const { revision, entity, topic } = owner;
+      const { revision, subject } = owner;
       const id = "citation-" + revision.id;
       if (!cy.$id(id).length) {
         cy.add({
           classes: "shared citation",
-          data: { id, name: `#${revision.id} · ${topic.name}\n${entity.name}`, ...owner },
+          data: { id, name: `#${revision.id} · ${subject.name}`, ...owner },
         });
       }
       cy.add({ classes: "reference", data: { source: id, target } });
@@ -105,14 +102,14 @@ function showSharedSource(node) {
   $("#history").hidden = $("#revision-note").hidden = true;
   $("#conclusion").textContent = "";
   $("#source-groups").replaceChildren(sourceGroup("Shared source", [source]));
-  const topics = $("#topics");
-  topics.replaceChildren();
+  const connections = $("#connections");
+  connections.replaceChildren();
   for (const citation of citations) {
-    const { revision, entity, topic } = citation.data();
+    const { revision, subject } = citation.data();
     const button = document.createElement("button");
-    button.textContent = `#${revision.id} · ${entity.name} → ${topic.name}`;
+    button.textContent = `#${revision.id} · ${subject.name}`;
     button.addEventListener("click", () => selectNode(citation));
-    topics.append(button);
+    connections.append(button);
   }
   $("section").scrollTop = 0;
 }

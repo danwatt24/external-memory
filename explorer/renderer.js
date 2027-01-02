@@ -113,34 +113,33 @@ function sourceGroup(label, sources) {
   return group;
 }
 
-function showSources(entity, topic, revision) {
+function showSources(subject, revision) {
   const groups = $("#source-groups");
-  if (revision) {
-    groups.replaceChildren(sourceGroup(`Revision #${revision.id}`, revision.sources));
-  } else {
-    groups.replaceChildren(sourceGroup(`Entity · ${entity.name}`, entity.sources));
-  }
-  if (topic && !revision) {
-    groups.append(sourceGroup(`Topic · ${topic.name}`, topic.sources));
-    if (topic.currentRevisionId !== null) {
-      groups.append(
-        sourceGroup(`Current revision #${topic.currentRevisionId}`, topic.currentSources),
-      );
-    }
+  if (revision) groups.replaceChildren(sourceGroup("Revision #" + revision.id, revision.sources));
+  else {
+    groups.replaceChildren(sourceGroup(subject.name, subject.sources));
+    const current = subject.history.find((r) => r.current);
+    if (current) groups.append(sourceGroup("Current revision #" + current.id, current.sources));
   }
   sourcesButton.querySelector("b").textContent = groups.querySelectorAll("details").length;
 }
 
 function showRevision(revision, button) {
   markSelected($("#revisions"), button);
-  $("#reasoning").textContent = revision.content;
+  $("#reasoning").textContent = [
+    revision.active ? "Active" : "Inactive",
+    revision.label,
+    revision.content,
+  ]
+    .filter(Boolean)
+    .join(" · ");
   $("#past-conclusion").textContent =
     revision.conclusion ?? "No conclusion recorded for this revision.";
   $("#revision-sources").replaceChildren(sourceGroup("Revision sources", revision.sources));
   $("article").scrollTop = 0;
 }
 
-async function openHistory() {
+function openHistory() {
   const list = $("#revisions");
   const status = $("#history-status");
   $("#history-title").textContent = $("section h2").textContent;
@@ -148,7 +147,7 @@ async function openHistory() {
   status.textContent = "Loading revisions…";
   $("#history-dialog").showModal();
   try {
-    const revisions = await window.xm.readRevisions(selection.data("topic").id);
+    const revisions = selection.data("subject").history;
     if (!revisions.length) {
       status.textContent = "No revisions yet.";
       return;
@@ -181,14 +180,13 @@ async function openHistory() {
   }
 }
 
-async function loadChain(node) {
-  const topic = node.data("topic");
-  const history = await window.xm.readRevisions(topic.id);
-  if (selection !== node) return;
-  // Follow the stored pointers. IDs can be interleaved with other topics.
+function loadChain(node) {
+  const subject = node.data("subject");
+  const history = subject.history;
+  // Follow the stored pointers. IDs can be interleaved with other owners.
   const byId = new Map(history.map((r) => [r.id, r]));
   const linked = [];
-  let id = topic.currentRevisionId;
+  let id = subject.currentRevisionId;
   while (id != null) {
     const revision = byId.get(id);
     if (!revision) throw new Error(`Broken revision link at #${id}.`);
@@ -218,17 +216,17 @@ function setRange(offset) {
   slider.setAttribute("aria-valuetext", label);
 }
 
-function renderChain(topicNode, offset) {
+function renderChain(item, offset) {
   setRange(offset);
   chainPosition = offset;
-  drawChain(topicNode, chain, offset);
+  drawChain(item, chain, offset);
 }
 
 function showInlineSources(node) {
   cy.$(".inline").remove();
   if (!node?.is(".revision")) return;
-  const { revision, topic } = node.data();
-  const direction = chainDirection(cy.$id("topic-" + topic.id));
+  const { revision, subject } = node.data();
+  const direction = chainDirection(cy.$id(subject.key));
   const side = direction > 0 ? "outward-right" : "outward-left";
   const sources = new Map(revision.sources.map((source) => [sourceKey(source), source]));
   const others = new Map();
@@ -246,7 +244,7 @@ function showInlineSources(node) {
       classes: "inline citation inline-citation " + side,
       data: {
         id,
-        name: `#${owner.revision.id} · ${owner.topic.name}\n${owner.entity.name}`,
+        name: `#${owner.revision.id} · ${owner.subject.name}`,
         ...owner,
       },
       position,
@@ -327,7 +325,7 @@ function showInlineSources(node) {
 
 function scrollChain(offset, focus = false) {
   cancelAnimationFrame(slideFrame);
-  const topic = cy.$id("topic-" + selection.data("topic").id);
+  const item = cy.$id(selection.data("subject").key);
   const index = selection.data("index");
   const start = chainPosition;
   const startTime = performance.now();
@@ -337,9 +335,10 @@ function scrollChain(offset, focus = false) {
   function slide(now) {
     const progress = duration ? Math.min(1, Math.max(0, now - startTime) / duration) : 1;
     chainPosition = offset + (start - offset) * (1 - progress) ** 3;
-    const before = selection.position("x");
-    drawChain(topic, chain, chainPosition);
-    cy.nodes(".inline").shift({ x: selection.position("x") - before, y: 0 });
+    const before = selection.isNode() ? selection.position("x") : 0;
+    drawChain(item, chain, chainPosition);
+    if (selection.isNode())
+      cy.nodes(".inline").shift({ x: selection.position("x") - before, y: 0 });
     if (progress < 1) {
       slideFrame = requestAnimationFrame(slide);
       return;
@@ -366,45 +365,55 @@ function showDetails(node) {
   sourcesButton.querySelector("span").textContent = sharedSource ? "Source details" : "Sources";
   sourcesButton.querySelector("b").hidden = sharedSource;
   if (sharedSource) return showSharedSource(node);
-  const { entity, topic, revision } = node.data();
-  const label = $("section small");
-  const time = $("section time");
-  $("#history").hidden = !topic;
+  const { subject, revision } = node.data();
+  const state = revision ?? subject;
+  const kind = subject.fromEntityId == null ? "Entity" : "Edge";
+  const label = revision
+    ? (revision.current ? "Current revision" : "Revision") + " #" + revision.id
+    : kind + " #" + subject.id;
+  $("section small").textContent = [label, state.label, state.active === false ? "Inactive" : null]
+    .filter(Boolean)
+    .join(" · ");
+  $("#history").hidden = !subject.history.length;
   $("#revision-note").hidden = !revision;
-  $("section h2").textContent = topic?.name ?? entity.name;
-  $("#topics").replaceChildren();
-  if (revision) {
-    label.textContent = `${revision.id === topic.currentRevisionId ? "Current revision" : "Revision"} #${revision.id}`;
-    time.textContent = new Date(revision.createdAt).toLocaleString(undefined, {
-      dateStyle: "medium",
-      timeStyle: "short",
-    });
-    $("#revision-note p").textContent = revision.content;
-    $("#conclusion").textContent =
-      revision.conclusion ?? "No conclusion recorded for this revision.";
-  } else if (topic) {
-    label.textContent = "Current conclusion";
-    time.textContent =
-      "Updated " + new Date(topic.updatedAt).toLocaleDateString(undefined, { dateStyle: "medium" });
-    $("#conclusion").textContent = topic.conclusion ?? "No conclusion yet.";
-  } else {
-    label.textContent = "Entity";
-    time.textContent = "";
-    $("#conclusion").textContent = "";
-    if (!entity.topics.length) $("#topics").textContent = "No topics yet.";
-    for (const item of entity.topics) {
-      const button = $("#topic-button").content.firstElementChild.cloneNode(true);
-      button.querySelector("span").textContent = item.name;
-      button.title = item.name;
-      button.addEventListener("click", () => selectNode(cy.$id("topic-" + item.id)));
-      $("#topics").append(button);
+  $("section h2").textContent = subject.name;
+  $("section time").textContent = new Date(revision?.createdAt ?? subject.updatedAt).toLocaleString(
+    undefined,
+    { dateStyle: "medium", timeStyle: "short" },
+  );
+  if (revision) $("#revision-note p").textContent = revision.content;
+  $("#conclusion").textContent =
+    state.conclusion ?? (revision ? "No conclusion recorded for this revision." : "");
+  const links = $("#connections");
+  links.replaceChildren();
+  if (!revision) {
+    const adjacent = node.isEdge() ? node.connectedNodes() : node.connectedEdges(".relationship");
+    for (const other of adjacent.not(".future")) {
+      const button = $("#connection-button").content.firstElementChild.cloneNode(true);
+      const record = other.data("subject");
+      const outgoing = other.isEdge() && other.source().id() === node.id();
+      const text = other.isNode()
+        ? record.name
+        : outgoing
+          ? "→ " + other.target().data("name")
+          : "← " + other.source().data("name");
+      button.querySelector("span").textContent = [
+        text,
+        record.label,
+        record.active === false ? "Inactive" : null,
+      ]
+        .filter(Boolean)
+        .join(" · ");
+      button.title = record.name;
+      button.onclick = () => selectNode(other);
+      links.append(button);
     }
   }
-  showSources(entity, topic, revision);
+  showSources(subject, revision);
   $("section").scrollTop = 0;
 }
 
-async function selectNode(node, animate = true, revisionId) {
+function selectNode(node, animate = true, revisionId) {
   if (node?.is(".inline-source")) {
     const source = node.data("reference");
     const group = sourceGroup("Revision source", [source]);
@@ -418,7 +427,7 @@ async function selectNode(node, animate = true, revisionId) {
   if (node?.is(".inline-citation")) {
     // Follow the link in place so the camera can travel from the previous selection.
     revisionId = node.data("revision").id;
-    node = cy.$id("topic-" + node.data("topic").id);
+    node = cy.$id(node.data("subject").key);
   }
   if (node?.is(".revision") && chain.length > 3) {
     const index = node.data("index");
@@ -441,9 +450,9 @@ async function selectNode(node, animate = true, revisionId) {
   }
   $("section").hidden = !node;
   if (node) showDetails(node);
-  if (node?.is(".topic")) {
+  if (node?.is(".entity, .relationship") && node.data("subject").currentRevisionId != null) {
     try {
-      await loadChain(node);
+      loadChain(node);
     } catch (error) {
       if (selection === node) {
         $("#revision-count").hidden = false;
@@ -462,27 +471,28 @@ async function selectNode(node, animate = true, revisionId) {
 }
 
 function overview() {
+  pauseTimeline();
   selectNode();
 }
 
 async function refresh(shared = sharedView, locate = null) {
+  pauseTimeline();
   $("#shared").disabled = $("#refresh").disabled = true;
   try {
-    const entities = await window.xm.readGraph();
-    if (!entities) throw new Error("No graph found at ~/.external-memory/knowledge.db.");
-    if (!entities.length) throw new Error("No entities yet.");
-    sourceIndex = await indexSources(entities);
+    const subjects = await window.xm.readGraph();
+    if (!subjects) throw new Error("No graph found at ~/.external-memory/knowledge.db.");
+    if (!subjects.length) throw new Error("No entities yet.");
+    sourceIndex = indexSources(subjects);
     $("#status").hidden = true;
     $("#canvas").hidden = false;
 
     const previous = shared === sharedView ? selection : null;
     const revision = locate ?? previous?.data("revision");
-    const parent = locate ? locate.topicId : previous?.data("topic")?.id;
-
+    $("#playback").hidden = shared;
     cancelAnimationFrame(slideFrame);
     sharedView = shared;
     $("#shared").setAttribute("aria-pressed", shared);
-    $("#entity-count").hidden = $("#topic-count").hidden = shared;
+    $("#entity-count").hidden = $("#edge-count").hidden = shared;
     $("#shared-count").hidden = !shared;
     if (shared) {
       const groups = [...sourceIndex.groups.values()].filter((group) => group.owners.size > 1);
@@ -504,18 +514,13 @@ async function refresh(shared = sharedView, locate = null) {
             .filter((n) => sourceKey(n.data("reference")) === sourceKey(previous.data("reference")))
             .first()
         : previous && cy.$id(previous.id());
-      await selectNode(current?.length ? current : null, false);
+      selectNode(current?.length ? current : null, false);
       return;
     }
 
-    drawMap(entities);
-    const count = cy.nodes(".topic").length;
-    $("#entity-count").textContent =
-      entities.length + (entities.length === 1 ? " entity" : " entities");
-    $("#topic-count").textContent = count + (count === 1 ? " topic" : " topics");
-    const current = revision ? cy.$id("topic-" + parent) : previous && cy.$id(previous.id());
-    await selectNode(current?.length ? current : null, false, revision?.id);
+    prepareTimeline(subjects, previous, revision);
   } catch (error) {
+    $("#playback").hidden = true;
     $("#canvas").hidden = $("section").hidden = true;
     $("#status").hidden = false;
     $("#status").textContent = error.message;
@@ -524,23 +529,25 @@ async function refresh(shared = sharedView, locate = null) {
   }
 }
 
+cy.on("tapstart scrollzoom pinchzoom", pauseTimeline);
 cy.on("tap", (event) => {
   if (event.target === cy) {
     if (selection) overview();
-  } else if (event.target.isNode()) selectNode(event.target);
+  } else if (event.target.is("node, .relationship")) selectNode(event.target);
 });
 $("#map").addEventListener("keydown", (event) => {
   const step = { ArrowLeft: -1, ArrowUp: -1, ArrowRight: 1, ArrowDown: 1 }[event.key];
   if (!step) return;
   event.preventDefault();
-  const nodes = cy.nodes().not(".revision").toArray();
+  pauseTimeline();
+  const nodes = cy.$("node, .relationship").not(".revision, .anchor, .future").toArray();
   if (chain.length) {
-    const topic = cy.$id("topic-" + selection.data("topic").id);
+    const item = cy.$id(selection.data("subject").key);
     const revisions = cy
       .nodes(".revision")
       .toArray()
       .sort((a, b) => a.data("index") - b.data("index"));
-    nodes.splice(nodes.indexOf(topic[0]) + 1, 0, ...revisions);
+    nodes.splice(nodes.indexOf(item[0]) + 1, 0, ...revisions);
   }
   const index = selection ? nodes.indexOf(selection[0]) : step > 0 ? -1 : 0;
   selectNode(nodes[(index + step + nodes.length) % nodes.length]);
@@ -584,6 +591,7 @@ window.addEventListener("keydown", (event) => {
 });
 window.addEventListener("resize", () => {
   if ($("#canvas").hidden) return;
+  pauseTimeline();
   focusMap(selection, false);
 });
 
@@ -594,7 +602,7 @@ $("#history").addEventListener("click", openHistory);
 $("#close").addEventListener("click", () => $("#history-dialog").close());
 sourcesButton.addEventListener("click", () => {
   if (selection?.is(".revision"))
-    showSources(selection.data("entity"), selection.data("topic"), selection.data("revision"));
+    showSources(selection.data("subject"), selection.data("revision"));
   $("#sources-dialog").showModal();
   $("#source-groups").scrollTop = 0;
 });

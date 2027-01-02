@@ -13,6 +13,7 @@
     <script defer src="node_modules/markdown-it/dist/browser/markdown-it.umd.min.js"></script>
     <script defer src="map.js"></script>
     <script defer src="shared.js"></script>
+    <script defer src="timeline.js"></script>
     <script defer src="renderer.js"></script>
   </head>
   <body>
@@ -42,11 +43,11 @@
           id="map"
           tabindex="0"
           role="group"
-          aria-label="Knowledge graph. Use the arrow keys to browse nodes."
+          aria-label="Knowledge graph. Use the arrow keys to browse entities and edges."
         ></div>
         <button id="overview" title="Show overview" aria-label="Show overview">
           <span id="entity-count"></span>
-          <span id="topic-count"></span>
+          <span id="edge-count"></span>
           <span id="revision-count" hidden></span>
           <span id="shared-count" hidden></span>
         </button>
@@ -99,8 +100,45 @@
           <small>Conclusion at the time</small>
         </div>
         <p id="conclusion"></p>
-        <div id="topics" role="group" aria-label="Related nodes"></div>
+        <div id="connections" role="group" aria-label="Related nodes"></div>
       </section>
+      <footer id="playback" hidden>
+        <div class="timeline-info">
+          <small id="date"></small>
+          <strong id="event"></strong>
+          <span id="progress"></span>
+        </div>
+        <div id="scrubber">
+          <button id="start" title="First change" aria-label="First change">
+            <svg viewBox="0 0 24 24"><path d="M5 5v14M19 5 9 12l10 7Z" /></svg>
+          </button>
+          <button id="back" title="Previous change" aria-label="Previous change">
+            <svg viewBox="0 0 24 24"><path d="m15 5-7 7 7 7" /></svg>
+          </button>
+          <button id="play" title="Play" aria-label="Play">
+            <svg viewBox="0 0 24 24"><path id="play-icon" d="M7 4v16l13-8Z" /></svg>
+          </button>
+          <button id="forward" title="Next change" aria-label="Next change">
+            <svg viewBox="0 0 24 24"><path d="m9 5 7 7-7 7" /></svg>
+          </button>
+          <input type="range" min="0" step="1" aria-label="Graph timeline" id="moment" />
+          <button
+            id="reverse"
+            title="Switch playback direction"
+            aria-label="Reverse playback"
+            aria-pressed="false"
+          >
+            <svg viewBox="0 0 24 24"><path d="M4 8h16l-4-4M20 16H4l4 4" /></svg>
+          </button>
+          <select id="speed" aria-label="Playback speed">
+            <option value="0.5">0.5×</option>
+            <option value="1" selected>1×</option>
+            <option value="2">2×</option>
+            <option value="4">4×</option>
+          </select>
+          <button id="latest" title="Jump to current understanding">Latest</button>
+        </div>
+      </footer>
       <button id="shared" aria-pressed="false">
         <svg aria-hidden="true"><use href="#clip" /></svg>
         Shared sources
@@ -164,7 +202,7 @@
         ></span>
       </button>
     </template>
-    <template id="topic-button">
+    <template id="connection-button">
       <button>
         <svg><use href="#tag" /></svg><span></span>
       </button>

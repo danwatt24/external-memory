@@ -11,20 +11,20 @@ it("backs up the graph independently of later revisions", async ({ onTestFinishe
   const db = new KnowledgeGraph(":memory:");
   db.migrate();
   const entity = db.createEntity("Project");
-  const topic = db.createTopic(entity.id, "Architecture");
+  const edge = db.createEdge(entity.id, db.createEntity("Architecture").id);
   const sources = [{ kind: "conversation", locator: { spanId: 123 } }];
   const first = db.addRevision({
-    topicId: topic.id,
+    edgeId: edge.id,
     content: "Initial",
     conclusion: "First",
     sources,
   });
 
   await db.backup(destination);
-  db.addRevision({ topicId: topic.id, content: "Updated", conclusion: "Current" });
+  db.addRevision({ edgeId: edge.id, content: "Updated", conclusion: "Current" });
 
   const backup = new KnowledgeGraph(destination);
-  expect(backup.getTopic(topic.id)?.conclusion).toBe("First");
-  expect(backup.getRevisions(topic.id)).toEqual([{ ...first, sources }]);
-  expect(db.getTopic(topic.id)?.conclusion).toBe("Current");
+  expect(backup.getEdge(edge.id)?.conclusion).toBe("First");
+  expect(backup.getRevisions({ edgeId: edge.id })).toEqual([{ ...first, sources }]);
+  expect(db.getEdge(edge.id)?.conclusion).toBe("Current");
 });

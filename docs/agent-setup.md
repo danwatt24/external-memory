@@ -96,9 +96,9 @@ synthetic records and keep test data out of the user's databases.
       with `entities`. This creates a new graph if needed and applies
       migrations. Check the file path and run it again to verify the result.
 - [ ] Confirm the host discovers the `knowledge` skill if it supports skills.
-- [ ] In a temporary graph, create an entity and topic. Add two revisions.
-      Verify the topic shows the second conclusion and the first revision
-      remains accessible.
+- [ ] In a temporary graph, connect two entities with an edge. Revise the
+      edge twice. Verify both endpoints find the same directed edge and
+      its first revision remains accessible after the second becomes current.
 - [ ] If automatic backups are configured, verify a qualifying write creates
       a snapshot. The standalone CLI does not create backups automatically.
 

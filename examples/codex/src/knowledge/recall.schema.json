@@ -2,7 +2,11 @@
   "type": "object",
   "properties": {
     "status": { "type": "string", "enum": ["relevant", "no_match"] },
-    "topicIds": {
+    "entityIds": {
+      "type": "array",
+      "items": { "type": "integer" }
+    },
+    "edgeIds": {
       "type": "array",
       "items": { "type": "integer" }
     },
@@ -14,6 +18,6 @@
     "reason": { "type": "string" },
     "proposal": { "type": ["string", "null"] }
   },
-  "required": ["status", "topicIds", "spanIds", "context", "reason", "proposal"],
+  "required": ["status", "entityIds", "edgeIds", "spanIds", "context", "reason", "proposal"],
   "additionalProperties": false
 }

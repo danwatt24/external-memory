@@ -57,8 +57,69 @@ const cy = cytoscape({
       selector: "edge",
       style: { width: 2, "line-color": "#aab2ce", "curve-style": "straight", events: "no" },
     },
+    {
+      selector: "edge.relationship",
+      style: {
+        events: "yes",
+        "text-events": "yes",
+        "curve-style": "bezier",
+        "line-color": "#70aaa1",
+        "target-arrow-color": "#078677",
+        "target-arrow-shape": "triangle",
+        "arrow-scale": 1.4,
+        width: 3,
+        "overlay-opacity": 0,
+        label: "data(caption)",
+        "font-size": 14,
+        "font-weight": 600,
+        "font-family": "system-ui",
+        "text-background-shape": "roundrectangle",
+        color: "#00695c",
+        "text-background-opacity": 1,
+        "text-background-color": "#def3ee",
+        "text-background-padding": 4,
+      },
+    },
+    {
+      selector: "edge.relationship.active",
+      style: { width: 5, "line-color": "#078677", "text-background-color": "#d2eee9" },
+    },
+    {
+      selector: "node.entity.leaf",
+      style: { width: 40, height: 40, "font-size": 16, "font-weight": 600 },
+    },
+    {
+      selector: "node.entity.inactive",
+      style: { "background-color": "#9398a3", "border-color": "#e0e2e7", color: "#666c78" },
+    },
+    {
+      selector: "edge.relationship.inactive",
+      style: {
+        "line-style": "dashed",
+        "line-color": "#d52c3f",
+        "target-arrow-color": "#d52c3f",
+        color: "#af2032",
+      },
+    },
+    {
+      selector: "node.anchor",
+      style: {
+        width: 22,
+        height: 22,
+        opacity: 0,
+        "background-image": "none",
+        "border-width": 2,
+        label: "",
+        events: "no",
+      },
+    },
+    { selector: ".future", style: { visibility: "hidden", events: "no" } },
+    {
+      selector: ".changed",
+      style: { "underlay-color": "#df921d", "underlay-opacity": 0.25, "underlay-padding": 10 },
+    },
     { selector: ".dim", style: { opacity: 0.2 } },
-    { selector: "edge.active", style: { "line-color": "#449f97", width: 3 } },
+
     {
       selector: "node.active",
       style: {
@@ -167,66 +228,135 @@ const cy = cytoscape({
   ],
 });
 
-// Arrange each entity's topics around it, then pack the groups into rows using
-// their measured bounds (including labels). Selection never runs the layout.
-function drawMap(entities) {
+// Lay out each connected component once, including shared destinations only once.
+function drawMap(subjects) {
   cy.resize();
   cy.elements().remove();
-  const groups = entities.map((entity) => {
-    const id = "entity-" + entity.id;
-    const hub = cy.add({ classes: "entity", data: { id, name: entity.name, entity } });
-    const n = entity.topics.length;
-    const radius = Math.max(130, n * 25);
-    entity.topics.forEach((topic, index) => {
-      const angle = (index * 2 * Math.PI) / n - (n <= 2 ? Math.PI / 4 : Math.PI / 2);
-      const target = "topic-" + topic.id;
-      cy.add({
-        classes: Math.sin(angle) < -0.5 ? "topic above" : "topic",
-        data: { id: target, name: topic.name, entity, topic },
-        position: { x: radius * 1.22 * Math.cos(angle), y: radius * Math.sin(angle) },
-      });
-      cy.add({ data: { source: id, target } });
+  for (const subject of subjects) {
+    const data = { id: subject.key, name: subject.name, subject };
+    const item =
+      subject.fromEntityId == null
+        ? cy.add({ classes: "entity", data })
+        : cy.add({
+            classes: "relationship",
+            data: {
+              ...data,
+              source: "entity-" + subject.fromEntityId,
+              target: "entity-" + subject.toEntityId,
+              caption: subject.label || "#" + subject.id,
+            },
+          });
+    item.toggleClass("inactive", subject.active === false);
+  }
+  const groups = cy
+    .elements()
+    .components()
+    .map((component) => {
+      const nodes = component.nodes();
+      const core = nodes
+        .filter((node) => node.degree() > 1)
+        .sort((a, b) => a.data("subject").id - b.data("subject").id);
+      nodes.filter((node) => node.degree() === 1).addClass("leaf");
+      if (core.length > 1) {
+        // Start hubs apart and their leaves on the outside to avoid folded branches.
+        core.forEach((hub, i) => {
+          const angle = (7 * Math.PI) / 6 + (2 * Math.PI * i) / core.length;
+          const x = 180 * Math.cos(angle),
+            y = 180 * Math.sin(angle);
+          hub.position({ x, y });
+          const leaves = hub.neighborhood().nodes(".leaf");
+          leaves.forEach((leaf, j) => {
+            const a = angle + Math.PI * ((j + 0.5) / leaves.length - 0.5);
+            leaf.position({ x: x + 180 * Math.cos(a), y: y + 180 * Math.sin(a) });
+          });
+        });
+        component
+          .layout({
+            name: "cose",
+            fit: false,
+            animate: false,
+            randomize: false,
+            gravity: 0,
+            nodeRepulsion: 1100000,
+            idealEdgeLength: 40,
+            edgeElasticity: (edge) => (edge.connectedNodes(".leaf").length ? 25 : 180),
+            initialTemp: 20,
+            minTemp: 0.1,
+          })
+          .run();
+        nodes.forEach((n) => n.position("x", n.position("x") * 1.35));
+      } else {
+        const hub = core.length ? core : nodes.first();
+        hub.removeClass("leaf");
+        const ring = nodes.not(hub);
+        ring.forEach((node, i) => {
+          const angle = (2 * Math.PI * i) / ring.length - (ring.length > 2 ? Math.PI / 2 : 0);
+          node.position({ x: 200 * Math.cos(angle), y: 175 * Math.sin(angle) });
+        });
+      }
+      for (const node of nodes.filter(".leaf")) {
+        node.toggleClass(
+          "above",
+          node.position("y") + 40 < node.neighborhood().nodes().first().position("y"),
+        );
+      }
+      return { nodes, ...nodes.boundingBox() };
     });
-    const nodes = hub.closedNeighborhood().nodes();
-    return { nodes, ...nodes.boundingBox() };
-  });
 
-  const gap = 48;
+  const gap = 70;
   const area = groups.reduce((sum, g) => sum + (g.w + gap) * (g.h + gap), 0);
-  const width = Math.sqrt(area * 1.65);
-  let x = 0,
-    y = 0,
-    rowHeight = 0;
-  for (const group of groups.sort((a, b) => b.h - a.h)) {
-    if (x && x + group.w > width) {
-      x = 0;
-      y += rowHeight + gap;
-      rowHeight = 0;
+  const height = Math.max(...groups.map((g) => g.h), Math.sqrt(area / 1.6));
+  let x = 0;
+  const remaining = groups.sort((a, b) => b.h - a.h);
+  while (remaining.length) {
+    const column = [remaining.shift()];
+    let used = column[0].h;
+    while (remaining.length && used + gap + remaining[0].h <= height) {
+      used += gap + remaining[0].h;
+      column.push(remaining.shift());
     }
-    group.nodes.shift({ x: x - group.x1, y: y - group.y1 });
-    x += group.w + gap;
-    rowHeight = Math.max(rowHeight, group.h);
+    const width = Math.max(...column.map((g) => g.w));
+    let y = (height - used) / 2;
+    for (const group of column) {
+      group.nodes.shift({ x: x + (width - group.w) / 2 - group.x1, y: y - group.y1 });
+      y += group.h + gap;
+    }
+    x += width + gap;
   }
 }
 
-function chainDirection(topicNode) {
-  const hub = topicNode.incomers(".entity").first();
-  return topicNode.position("x") < hub.position("x") ? -1 : 1;
+function chainDirection(item) {
+  if (item.isNode()) return 1;
+  return item.target().position("x") < item.source().position("x") ? -1 : 1;
 }
 
-// Reuse nodes as they slide. Only the three full positions and the fading
-// ends are mounted, even when the topic has a long history.
-function drawChain(topicNode, revisions, offset) {
-  const { x, y } = topicNode.position();
-  const direction = chainDirection(topicNode);
-  const { entity, topic } = topicNode.data();
+// A temporary anchor lets an edge own a rail without duplicating either endpoint.
+function drawChain(item, revisions, offset) {
+  const direction = chainDirection(item);
+  const subject = item.data("subject");
+  const origin = item.isEdge() ? item.midpoint() : item.position();
+  const { x, y } = origin;
+  let anchor = item;
+  if (item.isEdge()) {
+    anchor = cy.$id("anchor");
+    if (!anchor.length)
+      anchor = cy.add({
+        classes: "chain anchor",
+        data: { id: "anchor", name: "" },
+        position: origin,
+      });
+  }
+  const railY =
+    item.isEdge() && Math.abs(item.source().position("y") - item.target().position("y")) < 120
+      ? y - 95
+      : y;
   const first = Math.max(0, Math.ceil(offset - 1.35));
   const last = Math.min(revisions.length - 1, Math.floor(offset + 3.35));
   cy.batch(() => {
     cy.nodes(".revision")
       .filter((node) => node.data("index") < first || node.data("index") > last)
       .remove();
-    let source = topicNode.id();
+    let source = anchor.id();
     let previousOpacity = 1;
     for (let index = first; index <= last; index++) {
       const revision = revisions[index];
@@ -240,7 +370,7 @@ function drawChain(topicNode, revisions, offset) {
         const name = `#${revision.id} · ${index ? date : "Current"}`;
         node = cy.add({
           classes: "chain revision",
-          data: { id, name, entity, topic, revision, index },
+          data: { id, name, subject, revision, index },
         });
       }
 
@@ -248,7 +378,7 @@ function drawChain(topicNode, revisions, offset) {
       const distance = Math.max(-slot, slot - 2, 0);
       const opacity = 1 - distance / 1.35;
       const dx = (revisions.length > 3 ? 190 : 145) + slot * 114;
-      node.position({ x: x + direction * dx, y });
+      node.position({ x: x + direction * dx, y: railY });
       node.toggleClass("preview", distance > 0.5);
       node.style({ opacity, "text-opacity": Math.max(0, 1 - distance) });
 
@@ -270,16 +400,17 @@ function drawChain(topicNode, revisions, offset) {
 }
 
 function neighborhood(node) {
-  if (node.is(".shared") || !node.data("topic")) return node.closedNeighborhood();
-  const topic = cy.$id("topic-" + node.data("topic").id);
-  return topic.closedNeighborhood().union(cy.$(".chain, .inline"));
+  if (node.is(".shared")) return node.closedNeighborhood();
+  const item = cy.$id(node.data("subject").key);
+  const adjacent = item.isEdge() ? item.union(item.connectedNodes()) : item.closedNeighborhood();
+  return adjacent.union(cy.$(".chain, .inline")).not(".future");
 }
 
 function focusMap(node, animate = true) {
   cy.stop(true);
   cy.resize();
-  const bounds = (node ? neighborhood(node) : cy.elements()).boundingBox();
-  const padding = 56;
+  const bounds = (node ? neighborhood(node) : cy.elements().not(".future")).boundingBox();
+  const padding = node ? 56 : 68;
   const fit = cy.getFitViewport(bounds, padding);
   if (!fit) return;
   const zoom = Math.min(fit.zoom, node ? Math.max(1, cy.zoom()) : 1.35);
@@ -289,7 +420,7 @@ function focusMap(node, animate = true) {
     const target = size / 2 - center * zoom;
     return Math.max(padding - start * zoom, Math.min(target, size - padding - end * zoom));
   }
-  const center = node?.position() ?? {
+  const center = (node?.isEdge() ? node.midpoint() : node?.position()) ?? {
     x: (bounds.x1 + bounds.x2) / 2,
     y: (bounds.y1 + bounds.y2) / 2,
   };
@@ -327,7 +458,8 @@ function highlight(node) {
     others.addClass("dim");
     if (node.is(".revision"))
       visible.difference(node.closedNeighborhood()).not(".inline").addClass("muted");
-    node.union(node.connectedEdges()).addClass("active");
+    if (node.isEdge()) node.addClass("active");
+    else node.union(node.connectedEdges()).addClass("active");
   });
 }
 
@@ -339,8 +471,8 @@ function zoomBy(factor) {
 }
 
 cy.on("tapstart scrollzoom pinchzoom", () => cy.stop(true));
-cy.on("mouseover", "node", () => (cy.container().style.cursor = "pointer"));
-cy.on("mouseout", "node", () => (cy.container().style.cursor = ""));
+cy.on("mouseover", "node, edge.relationship", () => (cy.container().style.cursor = "pointer"));
+cy.on("mouseout", "node, edge.relationship", () => (cy.container().style.cursor = ""));
 document.querySelector("#zoom-in").onclick = () => zoomBy(1.25);
 document.querySelector("#zoom-out").onclick = () => zoomBy(0.8);
 document.querySelector("#fit").onclick = () => focusMap();

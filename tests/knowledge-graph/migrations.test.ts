@@ -34,35 +34,35 @@ it("initializes a fresh database and preserves revisions and JSON sources across
   const db = new KnowledgeGraph(databasePath());
   expect(db.migrate()).toBe(true);
   const entity = db.createEntity("Project");
-  const topic = db.createTopic(entity.id, "Architecture");
-  expect(topic).toMatchObject({ currentRevisionId: null, conclusion: null });
-  expect(db.getTopic(topic.id)).toEqual(topic);
-  expect(db.getTopics(entity.id)).toEqual([topic]);
+  const edge = db.createEdge(entity.id, db.createEntity("Architecture").id);
+  expect(edge).toMatchObject({ currentRevisionId: null, conclusion: null });
+  expect(db.getEdge(edge.id)).toEqual(edge);
+  expect(db.getEdges(entity.id)).toEqual([edge]);
   const sources = [
     { kind: "github", locator: { path: "src/index.ts", commit: "abc" } },
     { kind: "github", locator: { path: "README.md", commit: "abc" } },
   ];
   const first = db.addRevision({
-    topicId: topic.id,
+    edgeId: edge.id,
     content: "Initial",
     conclusion: "First",
     sources,
   });
-  const second = db.addRevision({ topicId: topic.id, content: "Updated", conclusion: "Current" });
+  const second = db.addRevision({ edgeId: edge.id, content: "Updated", conclusion: "Current" });
 
   // @ts-expect-error JavaScript callers can omit the required conclusion.
-  expect(() => db.addRevision({ topicId: topic.id, content: "Missing conclusion" })).toThrow(
+  expect(() => db.addRevision({ edgeId: edge.id, content: "Missing conclusion" })).toThrow(
     "A revision requires a conclusion",
   );
   expect(db.migrate()).toBe(false);
-  expect(db.getTopic(topic.id)).toMatchObject({
+  expect(db.getEdge(edge.id)).toMatchObject({
     currentRevisionId: second.id,
     conclusion: "Current",
   });
-  expect(db.getTopics(entity.id)).toEqual([db.getTopic(topic.id)]);
+  expect(db.getEdges(entity.id)).toEqual([db.getEdge(edge.id)]);
   expect(first).toMatchObject({ previousRevisionId: null, conclusion: "First" });
   expect(second.conclusion).toBe("Current");
-  expect(db.getRevisions(topic.id)).toEqual([
+  expect(db.getRevisions({ edgeId: edge.id })).toEqual([
     { ...first, sources },
     { ...second, sources: [] },
   ]);
@@ -80,12 +80,21 @@ it("adopts matching existing tables without changing their data or unrelated tab
   const db = new KnowledgeGraph(path);
   expect(db.migrate()).toBe(true);
   expect(db.getEntities()).toEqual([
-    { id: 42, name: "Existing", createdAt: "created", updatedAt: "updated" },
+    {
+      id: 42,
+      name: "Existing",
+      currentRevisionId: null,
+      conclusion: null,
+      label: null,
+      active: null,
+      createdAt: "created",
+      updatedAt: "updated",
+    },
   ]);
   expect(sqlite.prepare("SELECT * FROM __drizzle_migrations").all()).toEqual([
     { marker: "other application" },
   ]);
-  expect(sqlite.prepare("SELECT * FROM knowledge_graph_migrations").all()).toHaveLength(3);
+  expect(sqlite.prepare("SELECT * FROM knowledge_graph_migrations").all()).toHaveLength(4);
   sqlite.close();
 });
 
@@ -94,24 +103,24 @@ it("recreates lost migration history without deleting existing knowledge", () =>
   const db = new KnowledgeGraph(path);
   db.migrate();
   const entity = db.createEntity("Preserved");
-  const topic = db.createTopic(entity.id, "Evidence");
-  const file = db.addSource({ topicId: topic.id, kind: "file", locator: "README.md" });
+  const edge = db.createEdge(entity.id, db.createEntity("Evidence").id);
+  const file = db.addSource({ edgeId: edge.id, kind: "file", locator: "README.md" });
   db.addRevision({
-    topicId: topic.id,
+    edgeId: edge.id,
     content: "Observation",
     conclusion: "Understanding",
     sources: [{ kind: "conversation", locator: { spanId: 123 } }],
   });
-  const before = db.getRevisions(topic.id);
+  const before = db.getRevisions({ edgeId: edge.id });
   const sqlite = new Database(path);
   sqlite.exec("DROP TABLE knowledge_graph_migrations");
 
   expect(db.migrate()).toBe(true);
   expect(db.migrate()).toBe(false);
-  expect(db.getRevisions(topic.id)).toEqual(before);
-  expect(db.getSources({ topicId: topic.id })).toEqual([file]);
-  expect(db.getTopic(topic.id)?.conclusion).toBe("Understanding");
-  expect(sqlite.prepare("SELECT * FROM knowledge_graph_migrations").all()).toHaveLength(3);
+  expect(db.getRevisions({ edgeId: edge.id })).toEqual(before);
+  expect(db.getSources({ edgeId: edge.id })).toEqual([file]);
+  expect(db.getEdge(edge.id)?.conclusion).toBe("Understanding");
+  expect(sqlite.prepare("SELECT * FROM knowledge_graph_migrations").all()).toHaveLength(4);
   sqlite.close();
 });
 
@@ -136,12 +145,12 @@ it("moves each legacy conclusion to its latest revision and preserves the chain"
 
   const db = new KnowledgeGraph(path);
   expect(db.migrate()).toBe(true);
-  expect(db.getTopics(1)).toMatchObject([
+  expect(db.getEdges(1)).toMatchObject([
     { id: 1, currentRevisionId: 8, conclusion: "Second", updatedAt: "updated" },
     { id: 2, currentRevisionId: 9, conclusion: "Other" },
     { id: 3, currentRevisionId: null, conclusion: null },
   ]);
-  expect(db.getRevisions(1)).toMatchObject([
+  expect(db.getRevisions({ edgeId: 1 })).toMatchObject([
     {
       id: 7,
       previousRevisionId: null,
@@ -154,10 +163,10 @@ it("moves each legacy conclusion to its latest revision and preserves the chain"
     { id: 8, previousRevisionId: 7, conclusion: "Second" },
   ]);
   expect(db.getSources({ revisionId: 9 })).toMatchObject([
-    { entityId: null, topicId: null, revisionId: 9, kind: "file", locator: { path: "README.md" } },
+    { entityId: null, edgeId: null, revisionId: 9, kind: "file", locator: { path: "README.md" } },
   ]);
   expect(sqlite.pragma("table_info(revision_sources)")).toEqual([]);
-  const next = db.addRevision({ topicId: 1, content: "Update", conclusion: "Third" });
+  const next = db.addRevision({ edgeId: 1, content: "Update", conclusion: "Third" });
   expect(next.previousRevisionId).toBe(8);
   expect(sqlite.pragma("foreign_key_check")).toEqual([]);
   sqlite.close();
@@ -182,17 +191,17 @@ it("reads and extends the pointed revision even when a higher ID exists", () => 
   const db = new KnowledgeGraph(path);
   db.migrate();
   const entity = db.createEntity("Project");
-  const { id: topicId } = db.createTopic(entity.id, "Architecture");
-  const first = db.addRevision({ topicId, content: "Initial", conclusion: "First" });
-  db.addRevision({ topicId, content: "Updated", conclusion: "Second" });
+  const { id: edgeId } = db.createEdge(entity.id, db.createEntity("Architecture").id);
+  const first = db.addRevision({ edgeId, content: "Initial", conclusion: "First" });
+  db.addRevision({ edgeId, content: "Updated", conclusion: "Second" });
 
   const sqlite = new Database(path);
-  sqlite.prepare("UPDATE topics SET current_revision_id = ? WHERE id = ?").run(first.id, topicId);
+  sqlite.prepare("UPDATE edges SET current_revision_id = ? WHERE id = ?").run(first.id, edgeId);
   sqlite.close();
-  expect(db.getTopic(topicId)?.conclusion).toBe("First");
-  const next = db.addRevision({ topicId, content: "Reconsidered", conclusion: "Third" });
+  expect(db.getEdge(edgeId)?.conclusion).toBe("First");
+  const next = db.addRevision({ edgeId, content: "Reconsidered", conclusion: "Third" });
   expect(next.previousRevisionId).toBe(first.id);
-  expect(db.getRevisions(topicId).map((revision) => revision.conclusion)).toEqual([
+  expect(db.getRevisions({ edgeId: edgeId }).map((revision) => revision.conclusion)).toEqual([
     "First",
     "Second",
     "Third",

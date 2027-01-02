@@ -38,30 +38,33 @@ ipcMain.handle("read-graph", async () => {
   if (!existsSync(path)) return null;
   const { KnowledgeGraph } = await import("external-memory");
   graph ??= new KnowledgeGraph(path);
-  return graph.getEntities().map(({ id, name }) => ({
-    id,
-    name,
-    sources: graph.getSources({ entityId: id }),
-    topics: graph.getTopics(id).map((topic) => ({
-      ...topic,
-      sources: graph.getSources({ topicId: topic.id }),
-      currentSources:
-        topic.currentRevisionId === null
-          ? []
-          : graph.getSources({ revisionId: topic.currentRevisionId }),
-    })),
-  }));
-});
-
-ipcMain.handle("read-revisions", (_, topicId) => {
-  const { currentRevisionId } = graph.getTopic(topicId);
-  return graph
-    .getRevisions(topicId)
-    .reverse()
-    .map((revision) => ({
-      ...revision,
-      current: revision.id === currentRevisionId,
-    }));
+  const entities = graph.getEntities();
+  const names = new Map(entities.map(({ id, name }) => [id, name]));
+  function subject(item, owner, key, name) {
+    const history = graph
+      .getRevisions(owner)
+      .reverse()
+      .map((revision) => ({
+        ...revision,
+        current: revision.id === item.currentRevisionId,
+      }));
+    return { ...item, key, name, history, sources: graph.getSources(owner) };
+  }
+  return [
+    ...entities.map((entity) =>
+      subject(entity, { entityId: entity.id }, "entity-" + entity.id, entity.name),
+    ),
+    ...graph
+      .getEdges()
+      .map((edge) =>
+        subject(
+          edge,
+          { edgeId: edge.id },
+          "edge-" + edge.id,
+          names.get(edge.fromEntityId) + " → " + names.get(edge.toEntityId),
+        ),
+      ),
+  ];
 });
 
 function createWindow() {

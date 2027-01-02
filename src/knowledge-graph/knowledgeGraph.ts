@@ -1,12 +1,32 @@
 import Database from "better-sqlite3";
-import { asc, eq, getTableColumns, sql } from "drizzle-orm";
+import { asc, eq, getTableColumns, or, sql } from "drizzle-orm";
 import { BetterSQLiteSession, drizzle } from "drizzle-orm/better-sqlite3";
 import { readMigrationFiles } from "drizzle-orm/migrator";
 import { SQLiteSyncDialect } from "drizzle-orm/sqlite-core";
 import { fileURLToPath } from "node:url";
-import { type InsertSource, schema, type Source, type SourceOwner } from "./schema.js";
+import {
+  type InsertSource,
+  type RevisionOwner,
+  schema,
+  type Source,
+  type SourceOwner,
+} from "./schema.js";
 
-const { entities, topics, revisions, sources } = schema;
+const { entities, edges, revisions, sources } = schema;
+const current = {
+  conclusion: revisions.conclusion,
+  label: revisions.label,
+  active: revisions.active,
+};
+const unrevised = { conclusion: null, label: null, active: null };
+
+function ownerColumn(owner: RevisionOwner) {
+  if ((owner.entityId !== undefined) === (owner.edgeId !== undefined))
+    throw new TypeError("Specify exactly one entityId or edgeId");
+  return owner.entityId !== undefined
+    ? eq(revisions.entityId, owner.entityId)
+    : eq(revisions.edgeId, owner.edgeId);
+}
 
 export class KnowledgeGraph {
   private readonly _db;
@@ -33,7 +53,15 @@ export class KnowledgeGraph {
         AND EXISTS (SELECT 1 FROM pragma_table_info('revisions') WHERE name = 'conclusion')
         AND NOT EXISTS (SELECT 1 FROM pragma_table_info('topics') WHERE name = 'conclusion')
     `);
-    if (upgraded) migrations[1].sql = [];
+    const hasEdges = this._db.get(sql`
+      SELECT 1 FROM pragma_table_info('edges') WHERE name = 'to_entity_id'
+        AND EXISTS (SELECT 1 FROM pragma_table_info('revisions') WHERE name = 'edge_id')
+        AND EXISTS (SELECT 1 FROM pragma_table_info('entities') WHERE name = 'current_revision_id')
+    `);
+    if (hasEdges) {
+      // Restore missing history without recreating the legacy topic tables.
+      for (const migration of migrations.slice(0, 4)) migration.sql = [];
+    } else if (upgraded) migrations[1].sql = [];
 
     const dialect = new SQLiteSyncDialect();
     const session = new BetterSQLiteSession(this._db.$client, dialect, undefined);
@@ -47,76 +75,105 @@ export class KnowledgeGraph {
 
   createEntity(name: string) {
     const now = new Date().toISOString();
-    return this._db
+    const entity = this._db
       .insert(entities)
       .values({ name, createdAt: now, updatedAt: now })
       .returning()
       .get();
+    return { ...entity, ...unrevised };
+  }
+
+  private selectEntities() {
+    return this._db
+      .select({ ...getTableColumns(entities), ...current })
+      .from(entities)
+      .leftJoin(revisions, eq(entities.currentRevisionId, revisions.id));
   }
 
   getEntities() {
-    return this._db.select().from(entities).orderBy(asc(entities.id)).all();
+    return this.selectEntities().orderBy(asc(entities.id)).all();
   }
 
-  createTopic(entityId: number, name: string) {
+  getEntity(id: number) {
+    return this.selectEntities().where(eq(entities.id, id)).get();
+  }
+
+  createEdge(fromEntityId: number, toEntityId: number) {
     const now = new Date().toISOString();
-    const topic = this._db
-      .insert(topics)
-      .values({ entityId, name, createdAt: now, updatedAt: now })
+    const edge = this._db
+      .insert(edges)
+      .values({ fromEntityId, toEntityId, createdAt: now, updatedAt: now })
       .returning()
       .get();
-    return { ...topic, conclusion: null };
+    return { ...edge, ...unrevised };
   }
 
-  private selectTopics() {
+  private selectEdges() {
     return this._db
-      .select({ ...getTableColumns(topics), conclusion: revisions.conclusion })
-      .from(topics)
-      .leftJoin(revisions, eq(topics.currentRevisionId, revisions.id));
+      .select({ ...getTableColumns(edges), ...current })
+      .from(edges)
+      .leftJoin(revisions, eq(edges.currentRevisionId, revisions.id));
   }
 
-  getTopics(entityId: number) {
-    return this.selectTopics().where(eq(topics.entityId, entityId)).orderBy(asc(topics.id)).all();
+  getEdges(entityId?: number) {
+    return this.selectEdges()
+      .where(
+        entityId === undefined
+          ? undefined
+          : or(eq(edges.fromEntityId, entityId), eq(edges.toEntityId, entityId)),
+      )
+      .orderBy(asc(edges.id))
+      .all();
   }
 
-  getTopic(id: number) {
-    return this.selectTopics().where(eq(topics.id, id)).get();
+  getEdge(id: number) {
+    return this.selectEdges().where(eq(edges.id, id)).get();
   }
 
   addSource(source: InsertSource) {
     return this._db.insert(sources).values(source).returning().get();
   }
 
-  getSources({ entityId, topicId, revisionId }: SourceOwner) {
+  getSources({ entityId, edgeId, revisionId }: SourceOwner) {
     const query = this._db.select().from(sources).orderBy(asc(sources.kind), asc(sources.id));
     if (entityId !== undefined) return query.where(eq(sources.entityId, entityId)).all();
-    if (topicId !== undefined) return query.where(eq(sources.topicId, topicId)).all();
+    if (edgeId !== undefined) return query.where(eq(sources.edgeId, edgeId)).all();
     return query.where(eq(sources.revisionId, revisionId)).all();
   }
 
-  addRevision(update: {
-    topicId: number;
-    content: string;
-    conclusion: string;
-    sources?: Pick<Source, "kind" | "locator">[];
-  }) {
+  addRevision(
+    update: RevisionOwner & {
+      active?: boolean;
+      label?: string | null;
+      content: string;
+      conclusion: string;
+      sources?: Pick<Source, "kind" | "locator">[];
+    },
+  ) {
     if (typeof update.conclusion !== "string")
       throw new TypeError("A revision requires a conclusion");
 
     return this._db.transaction((tx) => {
-      const topic = tx
-        .select({ currentRevisionId: topics.currentRevisionId })
-        .from(topics)
-        .where(eq(topics.id, update.topicId))
+      const subject = update.entityId !== undefined ? entities : edges;
+      const id = update.entityId ?? update.edgeId;
+      const owner = tx
+        .select({ currentRevisionId: subject.currentRevisionId, ...current })
+        .from(subject)
+        .leftJoin(revisions, eq(subject.currentRevisionId, revisions.id))
+        .where(eq(subject.id, id))
         .get();
+      if (!owner) throw new Error("Unknown revision owner");
       const now = new Date().toISOString();
       const revision = tx
         .insert(revisions)
         .values({
-          topicId: update.topicId,
+          entityId: update.entityId,
+          edgeId: update.edgeId,
+          active: update.active ?? owner.active ?? true,
+          label: update.label === undefined ? owner.label : update.label,
           content: update.content,
           conclusion: update.conclusion,
-          previousRevisionId: topic?.currentRevisionId,
+          previousRevisionId: owner.currentRevisionId,
           createdAt: now,
         })
         .returning()
@@ -134,19 +191,20 @@ export class KnowledgeGraph {
           .run();
       }
 
-      tx.update(topics)
+      tx.update(subject)
         .set({ currentRevisionId: revision.id, updatedAt: now })
-        .where(eq(topics.id, update.topicId))
+        .where(eq(subject.id, id))
         .run();
       return revision;
     });
   }
 
-  getRevisions(topicId: number) {
+  getRevisions(owner: RevisionOwner) {
+    const filter = ownerColumn(owner);
     const history = this._db
       .select()
       .from(revisions)
-      .where(eq(revisions.topicId, topicId))
+      .where(filter)
       .orderBy(asc(revisions.id))
       .all();
     const revisionSources = this._db
@@ -157,7 +215,7 @@ export class KnowledgeGraph {
       })
       .from(sources)
       .innerJoin(revisions, eq(sources.revisionId, revisions.id))
-      .where(eq(revisions.topicId, topicId))
+      .where(filter)
       .orderBy(asc(sources.kind), asc(sources.id))
       .all();
 

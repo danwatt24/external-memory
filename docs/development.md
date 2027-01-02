@@ -35,14 +35,14 @@ migrations, the knowledge skill, and documentation. In a scratch project,
 install the file printed by `npm pack` and verify the CLI.
 
 ```sh
-npm install /path/to/external-memory-0.1.0.tgz
+npm install /path/to/external-memory-0.4.0.tgz
 ./node_modules/.bin/xm --db :memory: entities
 ```
 
 ## Author a knowledge graph migration
 
 1. Update `src/knowledge-graph/schema.ts` and generate a named migration. For example,
-   `npm run db:generate -- --name add_topic_index`.
+   `npm run db:generate -- --name add_edge_index`.
 2. Review the generated SQL for existing databases. Add any data transfers
    before dropping old columns or tables. Keep the SQL, schema snapshot,
    and updated `migrations/knowledge-graph/meta/_journal.json` together in version control.
@@ -53,7 +53,7 @@ npm install /path/to/external-memory-0.1.0.tgz
    CLI can find the migration files from outside the repository.
 
 Drizzle reads the journal to locate the SQL files. Each database records
-applied migrations in `knowledge_graph_migrations`. The first three migrations
+applied migrations in `knowledge_graph_migrations`. The first four migrations
 can rebuild lost history for matching graph tables. Evaluate that scenario
 for each new migration, especially operations that cannot safely run twice.
 Use temporary databases for these checks.

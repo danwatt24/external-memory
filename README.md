@@ -13,6 +13,8 @@ track of what you currently understand and revisiting how you got there.
 Use either module independently or connect them by citing a conversation
 as a source for a conclusion. Both store data locally.
 
+![XM Explorer timeline showing External Memory superseding Codex-LTM as the graph evolves](https://raw.githubusercontent.com/danwatt24/external-memory/v0.4.0/assets/explorer.gif)
+
 ## Set up the knowledge graph with an agent
 
 Open this repository or the installed package in an agent that can read
@@ -29,6 +31,10 @@ To record conversations, your application or agent must also
 
 ## Try the library
 
+These examples use the 0.4 API. If npm still lists 0.3.x, [build and pack
+this checkout](docs/development.md#package-for-a-consumer) to try them.
+See the [upgrade guide](docs/usage.md#upgrading-from-03) before opening an existing graph.
+
 ```sh
 npm install external-memory
 ```
@@ -42,15 +48,14 @@ const db = new KnowledgeGraph(":memory:");
 db.migrate();
 
 const project = db.createEntity("External Memory");
-const topic = db.createTopic(project.id, "Purpose");
 
 db.addRevision({
-  topicId: topic.id,
+  entityId: project.id,
   content: "Conversation summaries can omit decisions we need later.",
-  conclusion: "Store each topic's current conclusion in a knowledge graph.",
+  conclusion: "External Memory preserves decisions across conversations.",
 });
 
-console.log(db.getTopic(topic.id)?.conclusion);
+console.log(db.getEntity(project.id)?.conclusion);
 ```
 
 If you've already recorded conversations, use the
@@ -65,12 +70,12 @@ xm --db ./interactions.db recall --span 42
 ## Examples
 
 - [Codex](https://github.com/danwatt24/external-memory/tree/main/examples/codex) — My personal setup uses hooks and skills to capture conversations automatically, recall relevant knowledge, and revisit the discussions behind decisions.
-- [XM Explorer](https://github.com/danwatt24/external-memory/tree/main/explorer) — Trace a conclusion through its revisions, see which revisions share a source, and read the original conversations in a local Electron app.
+- [XM Explorer](https://github.com/danwatt24/external-memory/tree/main/explorer) — Replay the graph’s history, trace a conclusion through its revisions, see which revisions share a source, and read the original conversations in a local Electron app.
 
 ## Documentation
 
 - [Agent setup](docs/agent-setup.md) — Connect the bundled skill to a new or existing graph.
-- [Concepts](docs/concepts.md) — How entities, topics, revisions, and sources fit together.
+- [Concepts](docs/concepts.md) — How entities, edges, revisions, and sources fit together.
 - [Usage](docs/usage.md) — Use the library or CLI, migrate a database, and take backups.
 - [Interaction recall](docs/interaction-recall.md) — Ingest messages, search transcripts, and reconstruct exchanges.
 - [Development](docs/development.md) — Build, test, package, and author migrations.

@@ -1,6 +1,6 @@
 {
   "name": "external-memory",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "description": "A SQLite library and CLI for tracking current understanding in a knowledge graph and recalling conversations with full-text search.",
   "main": "./dist/index.js",
   "types": "./dist/index.d.ts",

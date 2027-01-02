@@ -14,7 +14,9 @@ an existing graph. Follow symlinks to understand which package owns them.
 
 If an expected database is missing or two configurations conflict, resolve
 that with the user before opening either path. Even a read can create or
-migrate a database.
+migrate a database. Before using a 0.4 CLI with a 0.3 graph, follow the
+[upgrade guide](usage.md#upgrading-from-03) and check that all clients
+sharing that database support edges.
 
 Check the host's instructions and write permissions for the graph and any
 automatic backups. A rule such as “do not modify files during discussions”

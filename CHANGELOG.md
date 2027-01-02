@@ -1,5 +1,23 @@
 # Changelog
 
+## 0.4.0 — 2027-01-01
+
+### Breaking changes
+
+- Replaced Knowledge Graph topics with directed edges between entities.
+  Each existing topic becomes an edge with the same ID and a new destination
+  entity. Its history and direct sources stay on the edge.
+- Replaced topic methods and CLI commands with edge operations. Pass an
+  entity or edge owner to revision methods, including `getRevisions()`.
+  [Back up and upgrade](docs/usage.md#upgrading-from-03) before sharing
+  a migrated graph across clients.
+
+### Added
+
+- Record conclusions directly on entities and independently on relationships.
+  Revisions can change a label, retire a relationship or entity, and reactivate
+  it later while preserving the earlier state.
+
 ## 0.3.0 — 2026-12-30
 
 ### Added
